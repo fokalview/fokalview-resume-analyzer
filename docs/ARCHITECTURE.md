@@ -50,7 +50,7 @@ Cloudflare Pages Functions under `functions/api` provide:
 
 | Endpoint | Purpose |
 | --- | --- |
-| `/api/access` | Validates invitation admission and returns the WorkOS invitation result |
+| `/api/access` | Retired beta-code admission; answers 410 unless `LEGACY_BETA_ACCESS=on` |
 | `/api/analyze` | Calls AI provider and returns structured analysis |
 | `/api/applications` | Reads, creates, updates, and deletes opportunities |
 | `/api/events` | Records product session and campaign events |
@@ -58,8 +58,9 @@ Cloudflare Pages Functions under `functions/api` provide:
 | `/api/health` | Reports configuration health |
 | `/api/me` | Returns current user and candidate identifiers |
 | `/api/resume-records` | Reads, creates, and deletes resume records |
-| `/api/waitlist` | Stores waitlist/discovery intake |
+| `/api/waitlist` | Stores waitlist/discovery intake and sends the thank-you email |
 | `/api/admin/summary` | Returns consolidated admin analytics |
+| `/api/admin/invite` | Invites a waitlist contact through WorkOS and emails the welcome link |
 
 Supporting modules:
 

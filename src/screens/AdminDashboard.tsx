@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { csvForRecords, displayValue, flattenRecord } from "../lib/waitlistExport.js";
 import { OutreachEditor } from "../components/OutreachEditor";
+import { InviteButton } from "../components/InviteButton";
 import { ResumeSourceLibrary } from "../components/ResumeSourceLibrary";
 import "../admin-clarity.css";
 
@@ -491,7 +492,7 @@ export default function AdminDashboard() {
         <footer className="workspace-footer"><span>SagittaIQ · Private admin workspace</span><a href="/waitlist" target="_blank" rel="noreferrer">Open signup page <ArrowUpRight size={13} /></a></footer>
       </div>
       {selectedWaitlist && <RecordDrawer title={selectedWaitlist.name || "Contact"} label="Contact details" onClose={() => setSelectedWaitlist(null)}>
-        <div className="drawer-contact-summary"><ContactLinks contact={selectedWaitlist} /><span>Prefers {selectedWaitlist.preferredContactMethod || "a contact method not yet specified"}</span></div>
+        <div className="drawer-contact-summary"><ContactLinks contact={selectedWaitlist} /><span>Prefers {selectedWaitlist.preferredContactMethod || "a contact method not yet specified"}</span><InviteButton key={selectedWaitlist.id} leadId={selectedWaitlist.id} adminCode={accessCode} onInvited={() => setRefreshVersion((value) => value + 1)} /></div>
         <div className="workspace-segment" aria-label="Contact detail view"><button type="button" aria-pressed={contactDetailTab === "answers"} onClick={() => setContactDetailTab("answers")}>Signup answers</button><button type="button" aria-pressed={contactDetailTab === "plan"} onClick={() => setContactDetailTab("plan")}>Follow-up plan</button><button type="button" aria-pressed={contactDetailTab === "responses"} onClick={() => setContactDetailTab("responses")}>Survey responses ({selectedWaitlist.linkedFollowUps?.length || 0})</button></div>
         {contactDetailTab === "answers" && <GroupedRecordDetails record={selectedWaitlist} />}
         {contactDetailTab === "plan" && <OutreachEditor leadId={selectedWaitlist.id} adminCode={accessCode} ownerSuggestions={owners} onSaved={(current) => { setOutreach((value) => ({ ...value, [selectedWaitlist.id]: { ...current, leadId: selectedWaitlist.id } })); }} />}

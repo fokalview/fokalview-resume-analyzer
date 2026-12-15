@@ -1,5 +1,7 @@
 import { nextPlatformId, tableColumns } from "./ids.js";
 import { validateFormPayload } from "../lib/form-payload.js";
+import { appOrigin, emailConfigured, sendEmail } from "../lib/email.js";
+import { ownerSignupNoticeEmail, waitlistThankYouEmail } from "../lib/email-templates.js";
 
 const PERSONAL_DOMAINS = new Set([
   "gmail.com",
@@ -23,7 +25,7 @@ const ORGANIZATION_USER_TYPES = new Set([
   "Employer / Hiring Partner"
 ]);
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, waitUntil }) {
   if (!env.DB) return json({ error: "Missing D1 binding DB." }, 500);
 
   try {
@@ -52,6 +54,11 @@ export async function onRequestPost({ request, env }) {
       await insertBasicSignup(env.DB, record, now);
     }
 
+    // Emails go out after the signup is saved and never block or undo it.
+    const emails = sendSignupEmails(env, record);
+    if (typeof waitUntil === "function") waitUntil(emails);
+    else await emails;
+
     return json({ ok: true, id: record.id });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Could not join waitlist." }, 400);
@@ -67,6 +74,27 @@ export async function onRequestOptions() {
       "Access-Control-Allow-Headers": "Content-Type"
     }
   });
+}
+
+async function sendSignupEmails(env, record) {
+  if (!emailConfigured(env)) return;
+  const origin = appOrigin(env);
+  const sends = [];
+  if (env.WAITLIST_THANK_YOU_EMAIL !== "off") {
+    sends.push(sendEmail(env, {
+      to: record.email,
+      ...waitlistThankYouEmail({ name: record.name, origin }),
+      idempotencyKey: `waitlist-thanks/${record.id}`
+    }));
+  }
+  if (env.OWNER_NOTIFY_EMAIL) {
+    sends.push(sendEmail(env, {
+      to: env.OWNER_NOTIFY_EMAIL,
+      ...ownerSignupNoticeEmail({ signup: record, origin }),
+      idempotencyKey: `waitlist-owner/${record.id}`
+    }));
+  }
+  await Promise.allSettled(sends);
 }
 
 async function normalizeSignup(body, request, env) {

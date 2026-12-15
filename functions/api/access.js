@@ -2,6 +2,14 @@ import { nextPlatformId, tableColumns } from "./ids.js";
 import { betaAdmissionCookie, ensureBetaInvitation } from "../lib/workos.js";
 
 export async function onRequestPost({ request, env }) {
+  // The shared beta code let anyone holding it invite themselves. Access now comes only from
+  // an approved waitlist invitation. LEGACY_BETA_ACCESS=on restores the old path for a rollback.
+  if (env.LEGACY_BETA_ACCESS !== "on") {
+    return Response.json(
+      { error: "Access codes are no longer used. Join the waitlist, or sign in if you already have an account." },
+      { status: 410 }
+    );
+  }
   const body = await request.json();
   const code = String(body.code || "").trim();
   const userPin = String(body.userSecurityCode || body.userPin || "").trim();

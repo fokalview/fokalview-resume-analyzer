@@ -1,27 +1,37 @@
 import {
   AUTH_STATE_COOKIE,
   callbackUrl,
+  canonicalOrigin,
   clearCookie,
   linkVerifiedUser,
   readCookie,
+  RESTARTED_STATE_SUFFIX,
   sessionCookie,
   workosClient
 } from "../../lib/workos.js";
 
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
+  const origin = canonicalOrigin(request, env);
   const code = url.searchParams.get("code");
-  const state = url.searchParams.get("state");
+  const state = url.searchParams.get("state") || "";
   const expectedState = readCookie(request, AUTH_STATE_COOKIE);
+  const clearState = clearCookie(AUTH_STATE_COOKIE, request);
+  const fail = (reason) => redirect(`${origin}/?auth_error=${reason}`, [clearState]);
 
-  if (!code) return Response.json({ error: "No authorization code was provided." }, { status: 400 });
+  if (url.searchParams.get("error")) return fail("denied");
+  if (!code) return fail("signin_failed");
+
   if (!state || !expectedState || state !== expectedState) {
-    return Response.json({ error: "The sign-in request could not be verified. Please try again." }, { status: 400 });
+    // Sign-ins that start on WorkOS's side, such as from an invitation email, return without
+    // this browser's state. Their code is never used; one fresh sign-in starts instead, and
+    // WorkOS finishes it without asking again because the person just signed in there.
+    if (state.endsWith(RESTARTED_STATE_SUFFIX)) return fail("retry");
+    return redirect(`${origin}/api/auth/login?restart=1`, [clearState]);
   }
 
   try {
-    const workos = workosClient(env);
-    const result = await workos.userManagement.authenticateWithCode({
+    const result = await workosClient(env).userManagement.authenticateWithCode({
       clientId: env.WORKOS_CLIENT_ID,
       code,
       ipAddress: request.headers.get("CF-Connecting-IP") || undefined,
@@ -32,17 +42,21 @@ export async function onRequestGet({ request, env }) {
       }
     });
 
-    if (!result.user?.emailVerified) return Response.json({ error: "Verify your email before signing in." }, { status: 403 });
+    if (!result.user?.emailVerified) return fail("verify_email");
     const linked = await linkVerifiedUser(env.DB, env, result.user);
-    if (!linked?.userId) return Response.json({ error: "Identity storage unavailable." }, { status: 503 });
+    if (!linked?.userId) return fail("unavailable");
 
-    const headers = new Headers({
-      Location: new URL("/", callbackUrl(request)).toString()
-    });
-    headers.append("Set-Cookie", sessionCookie(result.sealedSession, request));
-    headers.append("Set-Cookie", clearCookie(AUTH_STATE_COOKIE, request));
-    return new Response(null, { status: 302, headers });
-  } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "Could not complete sign-in." }, { status: 500 });
+    return redirect(new URL("/", callbackUrl(request, env)).toString(), [
+      sessionCookie(result.sealedSession, request),
+      clearState
+    ]);
+  } catch {
+    return fail("signin_failed");
   }
+}
+
+function redirect(location, cookies = []) {
+  const headers = new Headers({ Location: location, "Cache-Control": "no-store" });
+  for (const cookie of cookies) headers.append("Set-Cookie", cookie);
+  return new Response(null, { status: 302, headers });
 }

@@ -14,6 +14,9 @@ export async function unlockWorkspace(page: Page, path = '/admin') {
   await page.getByLabel('Admin access code', { exact: true }).fill(adminCode!);
   await page.getByRole('button', { name: 'Unlock workspace', exact: true }).click();
   await expect(workspaceLink(page, 'Waitlist')).toBeVisible();
+  // The workspace appears at once, but the code is kept for reloads only after the server
+  // accepts it. Wait for that, or a quick reload can land back on the sign-in screen.
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('fokalview_admin_access_code')), { timeout: 15_000 }).toBe(adminCode);
 }
 
 export function workspaceLink(page: Page, name: 'Waitlist' | 'Follow-ups' | 'Reports') {

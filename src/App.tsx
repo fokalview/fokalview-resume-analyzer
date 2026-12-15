@@ -118,6 +118,7 @@ function ResumeApp() {
 
   useEffect(() => {
     let active = true;
+    let firstCheck = true;
     const refresh = () => {
       void getVerifiedAuthSession()
         .then((session) => {
@@ -135,21 +136,33 @@ function ResumeApp() {
         })
         .catch(() => {
           if (!active) return;
-          clearStoredAccess();
-          setVerifiedSession(null);
-          setUserIdentity(null);
-          setHasBetaAccess(false);
+          // A failed check is not a sign-out. Keep the current session and try again on the
+          // next check; only the very first check falls back to the signed-out screen.
+          if (firstCheck) {
+            setVerifiedSession(null);
+            setUserIdentity(null);
+            setHasBetaAccess(false);
+          }
         })
         .finally(() => {
+          firstCheck = false;
           if (active) setAuthChecked(true);
         });
+    };
+    // Timers pause while a laptop sleeps or a tab is hidden, so also check on return.
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") refresh();
     };
 
     refresh();
     const interval = window.setInterval(refresh, 4 * 60 * 1000);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("online", refresh);
     return () => {
       active = false;
       window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("online", refresh);
     };
   }, []);
 

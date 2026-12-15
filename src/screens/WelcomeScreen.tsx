@@ -1,8 +1,7 @@
-import { FormEvent, useState } from "react";
+import { useState } from "react";
 import {
   ArrowRight,
   BriefcaseBusiness,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
@@ -11,11 +10,9 @@ import {
   LockKeyhole,
   Mail,
   Moon,
-  Send,
   Sun,
   Upload
 } from "lucide-react";
-import { validateAccessCode, type BetaAccessResult } from "../services/access";
 import { ProductBrand } from "../components/BrandFamily";
 import PublicSiteMenu from "../components/PublicSiteMenu";
 
@@ -26,19 +23,19 @@ type Props = {
 
 const BETA_STEPS = [
   {
-    title: "Verify your beta access",
-    detail: "Enter the shared beta code, your email address, and the four-digit PIN you choose.",
-    Icon: LockKeyhole
+    title: "Join the waitlist",
+    detail: "Tell us about your goals so we can save your spot. It takes a couple of minutes.",
+    Icon: ClipboardCheck
   },
   {
-    title: "Accept your secure invitation",
-    detail: "Open the WorkOS invitation sent to your email and create your verified SagittaIQ account.",
+    title: "Get your invitation",
+    detail: "When your spot opens, we email you a link to create your SagittaIQ account.",
     Icon: Mail
   },
   {
-    title: "Return and sign in",
-    detail: "Come back through the beta gate, then continue to the secure sign-in screen.",
-    Icon: Send
+    title: "Create your account",
+    detail: "Sign up with the email we invited, then sign in from any device.",
+    Icon: LockKeyhole
   },
   {
     title: "Upload your resume",
@@ -62,39 +59,21 @@ const BETA_STEPS = [
   }
 ];
 
+const AUTH_ERRORS: Record<string, string> = {
+  denied: "Sign-in was cancelled. Sign in again when you're ready.",
+  retry: "We couldn't finish signing you in. Please sign in again.",
+  verify_email: "Verify your email address, then sign in again.",
+  signin_failed: "Sign-in didn't work this time. Please try again.",
+  unavailable: "Sign-in isn't available right now. Please try again in a few minutes."
+};
+
 export default function WelcomeScreen({ theme, onToggleTheme }: Props) {
-  const [code, setCode] = useState("");
-  const [email, setEmail] = useState("");
-  const [userPin, setUserPin] = useState("");
-  const [error, setError] = useState("");
-  const [isChecking, setIsChecking] = useState(false);
-  const [accessResult, setAccessResult] = useState<BetaAccessResult | null>(null);
   const [activeStep, setActiveStep] = useState(0);
+  const authError = AUTH_ERRORS[new URLSearchParams(location.search).get("auth_error") || ""];
 
   const step = BETA_STEPS[activeStep];
   const isFirstStep = activeStep === 0;
   const isLastStep = activeStep === BETA_STEPS.length - 1;
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setError("");
-    setIsChecking(true);
-
-    try {
-      const trimmed = code.trim();
-      const normalizedEmail = email.trim().toLowerCase();
-      const result = await validateAccessCode(trimmed, normalizedEmail, userPin);
-      if (result.invitation.status === "account_exists") {
-        window.location.assign("/api/auth/login");
-        return;
-      }
-      setAccessResult(result);
-    } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : "Access code was not accepted.");
-    } finally {
-      setIsChecking(false);
-    }
-  }
 
   return (
     <main className="welcome-shell" data-theme={theme}>
@@ -113,122 +92,55 @@ export default function WelcomeScreen({ theme, onToggleTheme }: Props) {
         </p>
         <div className="welcome-waitlist">
           <a className="primary-button" href="/waitlist">Join the waitlist <ArrowRight size={18} aria-hidden="true" /></a>
-          <p>Get in line for early access. No access code needed.</p>
+          <p>Get in line for early access. We'll email you when your spot opens.</p>
         </div>
         </div>
         <div className="welcome-access">
-        <div className="welcome-entry"><h2>Welcome back</h2><p>Already accepted your invitation?</p><a className="primary-button" href="/api/auth/login">Sign in to SagittaIQ</a></div>
-        {new URLSearchParams(location.search).get("access") === "required" && <p role="alert">Please confirm your beta code and PIN on this browser, then continue to secure sign-in.</p>}
-        <h2>Join the private beta</h2><p>Have an access code? Request your secure account invitation below.</p>
-        {accessResult ? (
-          <section className="beta-invitation-confirmation" aria-live="polite">
-            <CheckCircle2 size={28} />
-            <h2>Beta access approved</h2>
-            {accessResult.invitation.status === "invitation_sent" && (
-              <p><Mail size={17} /> A verified-account invitation was sent to <strong>{email}</strong>.</p>
-            )}
-            {accessResult.invitation.status === "invitation_pending" && (
-              <p><Mail size={17} /> Your verified-account invitation is already waiting in <strong>{email}</strong>.</p>
-            )}
-            {accessResult.invitation.status === "failed" && (
-              <p>The beta is available now, but the verified-account invitation could not be sent yet.</p>
-            )}
-            {accessResult.invitation.status === "unavailable" && (
-              <p>The beta is available now. Verified-account invitations are temporarily unavailable.</p>
-            )}
-            <p>Use the email invitation to create your verified account. After accepting it, return here to sign in.</p>
-            <div className="beta-confirmation-actions">
-              <a className="primary-button" href="/api/auth/login">Continue to verified sign in</a>
-            </div>
-          </section>
-        ) : <form className="access-form" id="beta-access-form" onSubmit={submit}>
-          <label>
-            <span>
-              <LockKeyhole size={16} />
-              Access code
-            </span>
-            <input
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-              placeholder="Enter beta code"
-              autoComplete="off"
-            />
-          </label>
+        <div className="welcome-entry">
+          <h2>Welcome back</h2>
+          <p>Have an account? Sign in from any device.</p>
+          {authError && <p role="alert" className="error-message">{authError}</p>}
+          <a className="primary-button" href="/api/auth/login">Sign in to SagittaIQ</a>
+        </div>
+        <p className="access-consent">By signing in, you accept the Beta Terms and Privacy Notice below.</p>
+        <details className="terms-panel">
+          <summary>Beta Terms and Privacy Notice</summary>
+          <div>
+            <h2>Private Beta Terms</h2>
+            <p>
+              SagittaIQ is a beta tool for career readiness review, opportunity matching,
+              and job-fit feedback. It provides informational suggestions only and does not guarantee
+              interviews, offers, employment, legal compliance, or applicant tracking system outcomes.
+            </p>
 
-          <label>
-            <span>Email address <small>required for your beta PIN and saved progress</small></span>
-            <input
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              type="email"
-              placeholder="student@example.com"
-              autoComplete="email"
-            />
-          </label>
+            <h2>Data Use</h2>
+            <p>
+              Original uploaded resumes, career material text and available layout, opportunity context, generated workforce profiles, and analysis outputs are
+              processed and may be retained during the beta to provide the service, support future
+              review, track workforce-development progress, and improve the product. Uploading saves the original file; saving or analyzing retains a version with its job details, even if analysis fails. Saved copies can be downloaded by you and authorized administrators. Removing a review or opportunity does not remove its retained resume copy.
+            </p>
 
-          <label>
-            <span>
-              <LockKeyhole size={16} />
-              4-digit security PIN
-            </span>
-            <input
-              value={userPin}
-              onChange={(event) => setUserPin(event.target.value.replace(/\D/g, "").slice(0, 4))}
-              type="password"
-              inputMode="numeric"
-              pattern="[0-9]{4}"
-              maxLength={4}
-              placeholder="Choose or enter 4 digits"
-              autoComplete="one-time-code"
-            />
-            <small>First visit: choose any 4 digits. Future visits: use the same 4 digits.</small>
-          </label>
+            <h2>Sensitive Information</h2>
+            <p>
+              Users should not upload Social Security numbers, financial information, health
+              information, government ID numbers, passwords, private credentials, or other sensitive
+              information that is not needed for resume and workforce-development review.
+            </p>
 
-          <p className="access-consent">By entering the beta, you accept the Beta Terms and Privacy Notice below.</p>
-          <details className="terms-panel">
-            <summary>Beta Terms and Privacy Notice</summary>
-            <div>
-              <h2>Private Beta Terms</h2>
-              <p>
-                SagittaIQ is a beta tool for career readiness review, opportunity matching,
-                and job-fit feedback. It provides informational suggestions only and does not guarantee
-                interviews, offers, employment, legal compliance, or applicant tracking system outcomes.
-              </p>
+            <h2>De-Identification Limits</h2>
+            <p>
+              Direct identifiers are removed where practical, but career history, employers, education,
+              rare skills, or project details may still be unique. Do not submit information you do not
+              want processed.
+            </p>
 
-              <h2>Data Use</h2>
-              <p>
-                Original uploaded resumes, career material text and available layout, opportunity context, generated workforce profiles, and analysis outputs are
-                processed and may be retained during the beta to provide the service, support future
-                review, track workforce-development progress, and improve the product. Uploading saves the original file; saving or analyzing retains a version with its job details, even if analysis fails. Saved copies can be downloaded by you and authorized administrators. Removing a review or opportunity does not remove its retained resume copy.
-              </p>
-
-              <h2>Sensitive Information</h2>
-              <p>
-                Users should not upload Social Security numbers, financial information, health
-                information, government ID numbers, passwords, private credentials, or other sensitive
-                information that is not needed for resume and workforce-development review.
-              </p>
-
-              <h2>De-Identification Limits</h2>
-              <p>
-                Direct identifiers are removed where practical, but career history, employers, education,
-                rare skills, or project details may still be unique. Do not submit information you do not
-                want processed.
-              </p>
-
-              <h2>User Rights and Requests</h2>
-              <p>
-                Beta users may request deletion of retained resumes and beta analysis records by contacting SagittaIQ.
-                Access may be limited, suspended, or revoked during the beta.
-              </p>
-            </div>
-          </details>
-
-          {error && <p role="alert" className="error-message">{error}</p>}
-          <button className="primary-button" disabled={!code.trim() || !email.trim() || userPin.length !== 4 || isChecking}>
-            {isChecking ? "Checking..." : "Enter beta"}
-          </button>
-        </form>}
+            <h2>User Rights and Requests</h2>
+            <p>
+              Beta users may request deletion of retained resumes and beta analysis records by contacting SagittaIQ.
+              Access may be limited, suspended, or revoked during the beta.
+            </p>
+          </div>
+        </details>
         </div>
         <div className="welcome-guide">
         <section className="beta-process-carousel" aria-labelledby="beta-process-title">
@@ -273,8 +185,8 @@ export default function WelcomeScreen({ theme, onToggleTheme }: Props) {
               ))}
             </div>
             {isLastStep ? (
-              <a href="#beta-access-form">
-                Start
+              <a href="/waitlist">
+                Join the waitlist
                 <ClipboardCheck size={17} />
               </a>
             ) : (

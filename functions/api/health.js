@@ -8,7 +8,9 @@ export async function onRequestGet({ env }) {
     cloudflareAiEnabled: config.cloudflareAiEnabled,
     dailyAnalysisLimit: readDailyAnalysisLimit(env),
     hasArtificialIntelligenceApiKey: Boolean(config.apiKey),
-    betaAccessEnabled: Boolean(env.BETA_ACCESS_CODE),
+    betaAccessEnabled: env.LEGACY_BETA_ACCESS === "on" && Boolean(env.BETA_ACCESS_CODE),
+    emailConfigured: Boolean(env.RESEND_API_KEY && env.EMAIL_FROM),
+    ownerSignupNotices: Boolean(env.RESEND_API_KEY && env.EMAIL_FROM && env.OWNER_NOTIFY_EMAIL),
     adminAccessEnabled: Boolean(env.ADMIN_ACCESS_CODE || env.OWNER_ACCESS_CODE),
     applicationStorageEnabled: Boolean(env.DB),
     resumeStorageEnabled: Boolean(env.DB)
