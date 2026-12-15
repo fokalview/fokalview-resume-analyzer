@@ -32,6 +32,8 @@ test('latest saved report restores after reload',async({page})=>{
  await page.reload();await expect(page.getByRole('heading',{name:'72% alignment with Engineer'})).toBeVisible();
 });
 
-test('expired beta admission explains the next step without weakening sign-in',async({page})=>{
- await page.goto('/api/auth/login');await expect(page).toHaveURL(/access=required/);await expect(page.getByRole('alert')).toContainText('confirm your beta code and PIN');
+test('sign-in that cannot start explains the next step instead of showing an error page',async({page})=>{
+ // The local server has no WorkOS keys, so sign-in fails and must return home with a readable message.
+ await page.goto('/api/auth/login');await expect(page).toHaveURL(/auth_error=unavailable/);await expect(page.getByRole('alert')).toContainText("Sign-in isn't available right now");
+ await expect(page.getByRole('link',{name:'Sign in to SagittaIQ'})).toHaveAttribute('href','/api/auth/login');
 });

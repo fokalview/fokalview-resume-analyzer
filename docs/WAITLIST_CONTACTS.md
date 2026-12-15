@@ -43,4 +43,17 @@ included in admin exports so an authorized operator can follow up. Treat those
 downloads as contact records; the CSV export neutralizes spreadsheet formulas
 in user-entered text. JSON exports preserve the structured record.
 
-This change sends no invitations, outreach messages, or marketing emails.
+## Invitations and automatic emails
+
+Choosing **Invite to SagittaIQ** in a contact's details creates a WorkOS
+invitation and emails the person a welcome with their sign-up link. Their
+follow-up plan moves from New to Contacted (later stages are kept) and gains a
+dated "Invited to SagittaIQ" note, at most once a day. Inviting again re-sends
+the current link, or a new one after it expires. People who already have an
+account are not emailed or re-marked. If the email can't be sent, the drawer
+shows the link to copy.
+
+Joining the waitlist sends the person a thank-you and, when
+`OWNER_NOTIFY_EMAIL` is set, sends the owner a notice. These are transactional
+messages; SagittaIQ sends no marketing email. Setup is in
+`DEPLOY_CLOUDFLARE.md`.

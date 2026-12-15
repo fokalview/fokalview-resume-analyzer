@@ -6,6 +6,84 @@ what was learned, and what still needs attention.
 
 <!-- NEW_ENTRIES_BELOW -->
 
+## 2026-12-14 23:45 ET - Invite waitlist contacts, send automatic emails, steady sign-in
+
+### Objective
+
+Give the owner one step to move an approved waitlist contact into SagittaIQ,
+email people automatically when they join and when they are invited, and fix
+the WorkOS sign-in problems that made login feel unreliable.
+
+### Completed
+
+- The admin contact drawer has **Invite to SagittaIQ**. It creates or reuses a
+  WorkOS invitation, emails a SagittaIQ welcome with the sign-up link through
+  Resend, and records Contacted with a dated note. If the email fails, the admin
+  still gets the link to copy. Existing account holders are not emailed.
+- Joining the waitlist sends a thank-you and, when configured, an owner notice.
+  Email is optional and never blocks a signup.
+- Sign-in no longer requires the beta code, so returning users can sign in on any
+  device. `/api/access` answers 410 unless `LEGACY_BETA_ACCESS=on`.
+- Sign-in fixes: a callback without our state (sign-in started from a WorkOS
+  invitation page) restarts sign-in once instead of failing; sign-in on another
+  host moves to the main origin first; the API middleware renews an expired
+  access token for every route, not only `/api/auth/session`; logout ends the
+  WorkOS session even with an expired token; failures return readable messages
+  on the home page; refresh retries once when WorkOS reports contention; the
+  WorkOS client and its key cache are reused within a worker isolate.
+- The app keeps the current session through a transient check failure and
+  re-checks when the tab becomes visible or the device comes back online.
+- The browser-test helper `unlockWorkspace` waits until the admin code is stored.
+  A test could reload before the summary request finished and land on the
+  sign-in screen; it failed about 1 run in 10 on a large local database.
+
+### Why
+
+Invitations keep SagittaIQ invite-only while WorkOS owns accounts, passwords and
+verification. The owner chose Resend: Cloudflare Email Service needs the Workers
+Paid plan to send to arbitrary recipients, while Resend's free plan covers
+current volume and WorkOS can later use it as a custom email provider. No
+`Invited` outreach status was added, because the `waitlist_outreach` CHECK
+constraint would need a migration; Contacted plus a dated note records the same
+fact without one.
+
+### Verification
+
+- `npm run test:coverage`: 147 tests pass with 92% line coverage, including
+  `tests/auth-flow.test.mjs` (11) and `tests/invite-email.test.mjs` (7), which
+  mock WorkOS and Resend.
+- `npm run build`, `npm run pages:check` and `npm run extension:package` pass.
+- The full Playwright suite against local Pages and D1 passed (120 tests),
+  including a new admin invite test. The reload test passed 20 of 20 repeats
+  after the helper change.
+- Not yet verified in production: real WorkOS invitations and Resend delivery
+  need the production keys and a verified sending domain.
+
+### Risks And Open Questions
+
+- Until the WorkOS sign-in endpoint is set to `/api/auth/login`, a person who
+  signs up from an invitation link is sent through sign-in once more.
+- If the WorkOS invitation email is turned off, invitees who choose a password
+  may be asked to confirm their email with a code.
+- Resend's free plan allows 100 emails a day (December 2026).
+- `TERMS_AND_PRIVACY.md`, `AI_API_SETUP.md` and `edge-extension/README.md`
+  still mention entering a beta access code. The in-app consent line now reads
+  "By signing in"; the terms wording needs the owner's review.
+
+### Next Steps
+
+- Verify `sagittaiq.com` in Resend, add the email settings and the WorkOS
+  sign-in endpoint, deploy, and run the test in `DEPLOY_CLOUDFLARE.md`.
+
+### References
+
+- Commit: pending review
+- Migration: none
+- Relevant files: `functions/api/admin/invite.js`, `functions/lib/email.js`,
+  `functions/lib/email-templates.js`, `functions/api/auth/`,
+  `functions/api/_middleware.js`, `functions/lib/workos.js`,
+  `src/components/InviteButton.tsx`, `src/screens/WelcomeScreen.tsx`
+
 ## 2026-11-04 07:47 ET - Make waitlist contacts usable for follow-up
 
 ### Objective

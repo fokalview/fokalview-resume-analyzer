@@ -88,7 +88,7 @@ Build command: npm run build
 Build output directory: dist
 ```
 
-Add `ARTIFICIAL_INTELLIGENCE_API_KEY`, `BETA_ACCESS_CODE`, and `ADMIN_ACCESS_CODE` as encrypted secrets in Cloudflare Pages. See `DEPLOY_CLOUDFLARE.md` for the full checklist.
+Add `ARTIFICIAL_INTELLIGENCE_API_KEY`, `ADMIN_ACCESS_CODE`, the WorkOS keys and `RESEND_API_KEY` as encrypted secrets in Cloudflare Pages. See `DEPLOY_CLOUDFLARE.md` for the full checklist, including invitation and email setup.
 
 To enable cloud storage, create a Cloudflare D1 database, bind it as `DB`, and follow `docs/MIGRATIONS.md` to prepare migrations. Candidate endpoints require a verified WorkOS session cookie; beta codes and client-supplied email or device headers never authorize data access. Job tracker sync stores job/application context. Resume storage saves a structured workforce profile, analysis, and raw resume text under the beta usage terms. User beta PINs are stored as salted hashes in the `users` table after migration `0009_user_security_pin.sql`.
 

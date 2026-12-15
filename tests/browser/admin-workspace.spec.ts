@@ -180,6 +180,22 @@ test.describe('real local admin workspace', () => {
     } finally { release?.(); }
   });
 
+  test('inviting a waitlist contact shows the result and a copyable link when email does not go out', async ({ page, request }) => {
+    const contact = await seedContact(request);
+    // WorkOS and email delivery are mocked here; the route itself is covered by tests/invite-email.test.mjs.
+    const link = 'https://auth.example.test/invite?invitation_token=synthetic';
+    await page.route('**/api/admin/invite', route => route.fulfill({ json: { status: 'invitation_sent', email: contact.email, acceptInvitationUrl: link, expiresAt: '', welcomeEmail: { status: 'failed', reason: '' } } }));
+    await unlockWorkspace(page);
+    await contactCard(page, contact.name).getByRole('button', { name: 'View contact', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Contact details', exact: true });
+    const inviteRequest = page.waitForRequest(req => req.url().includes('/api/admin/invite') && req.method() === 'POST');
+    await dialog.getByRole('button', { name: 'Invite to SagittaIQ', exact: true }).click();
+    expect((await inviteRequest).headers()['x-admin-access-code']).toBe(adminCode);
+    await expect(dialog.getByRole('status')).toContainText('the welcome email failed to send');
+    await expect(dialog.getByLabel('Sign-up link', { exact: true })).toHaveValue(link);
+    await expect(dialog.getByRole('button', { name: 'Invite again', exact: true })).toBeVisible();
+  });
+
   test('follow-up plans persist status, owner, notes and dates with activity history', async ({ page, request }) => {
     const contact = await seedContact(request);
     await unlockWorkspace(page);

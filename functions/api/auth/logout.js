@@ -1,36 +1,33 @@
-import { clearCookie, SESSION_COOKIE, verifiedSession, workosClient } from "../../lib/workos.js";
+import { clearCookie, readCookie, refreshWithRetry, SESSION_COOKIE, workosClient } from "../../lib/workos.js";
 
 export async function onRequestGet({ request, env }) {
   let location = new URL("/", request.url).toString();
+  const sessionData = readCookie(request, SESSION_COOKIE);
 
-  try {
-    const result = await verifiedSession(request, env);
-    if (result.authenticated) {
-      const workos = workosClient(env);
-      const sessionData = request.headers.get("Cookie") || "";
-      const session = workos.userManagement.loadSealedSession({
-        sessionData: cookieValue(sessionData, SESSION_COOKIE),
+  if (sessionData) {
+    try {
+      const session = workosClient(env).userManagement.loadSealedSession({
+        sessionData,
         cookiePassword: env.WORKOS_COOKIE_PASSWORD
       });
-      location = await session.getLogoutUrl();
+      let current = await session.authenticate();
+      // An expired access token still belongs to a live WorkOS session. Refresh it so the
+      // logout URL can be built and WorkOS ends that session too, not just this cookie.
+      if (!current.authenticated && current.reason === "invalid_jwt") {
+        current = await refreshWithRetry(session);
+      }
+      if (current.authenticated) location = await session.getLogoutUrl();
+    } catch {
+      // Clearing the local cookie still ends the local session.
     }
-  } catch {
-    // Clearing the local cookie still safely ends the local session.
   }
 
   return new Response(null, {
     status: 302,
     headers: {
       Location: location,
+      "Cache-Control": "no-store",
       "Set-Cookie": clearCookie(SESSION_COOKIE, request)
     }
   });
-}
-
-function cookieValue(cookieHeader, name) {
-  for (const part of cookieHeader.split(";")) {
-    const [key, ...value] = part.trim().split("=");
-    if (key === name) return decodeURIComponent(value.join("="));
-  }
-  return "";
 }

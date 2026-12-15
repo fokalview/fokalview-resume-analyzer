@@ -127,3 +127,10 @@
 @media (max-width: 360px) { .contact-admin .workspace-report-metrics { grid-template-columns: minmax(0,1fr); } }
 @media (prefers-reduced-motion: reduce) { .contact-admin *, .contact-admin *::before, .contact-admin *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
 @media (prefers-contrast: more) { .contact-admin .workspace-label, .contact-admin .report-source-note, .contact-admin small { color: var(--text); } }
+
+/* Waitlist approval: invite button, result message and the copyable sign-up link. */
+.invite-panel { display: grid; gap: 8px; margin-top: 6px; }
+.invite-panel .workspace-primary { justify-self: start; display: inline-flex; align-items: center; gap: 6px; }
+.invite-panel p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text); }
+.invite-link { display: flex; gap: 8px; align-items: center; }
+.invite-link input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font-size: 12px; }

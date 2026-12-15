@@ -4,10 +4,22 @@ import { nextPlatformId, tableColumns } from "../api/ids.js";
 export const SESSION_COOKIE = "wos-session";
 export const AUTH_STATE_COOKIE = "wos-auth-state";
 export const BETA_ADMISSION_COOKIE = "sagittaiq-beta-admission";
+// A restarted sign-in carries this suffix in its state so a second failure stops instead of looping.
+export const RESTARTED_STATE_SUFFIX = ".restart";
+
+// One client per isolate keeps WorkOS's signing keys cached between requests
+// instead of downloading them again on every authenticated call.
+const clients = new Map();
 
 export function workosClient(env) {
   requireWorkOSConfig(env);
-  return new WorkOS(env.WORKOS_API_KEY, { clientId: env.WORKOS_CLIENT_ID });
+  const key = `${env.WORKOS_API_KEY}:${env.WORKOS_CLIENT_ID}`;
+  let client = clients.get(key);
+  if (!client) {
+    client = new WorkOS(env.WORKOS_API_KEY, { clientId: env.WORKOS_CLIENT_ID });
+    clients.set(key, client);
+  }
+  return client;
 }
 
 export function requireWorkOSConfig(env) {
@@ -19,12 +31,26 @@ export function requireWorkOSConfig(env) {
   }
 }
 
-export function callbackUrl(request) {
+// Sign-in cookies only work on one host, so every sign-in starts and ends on this origin.
+export function canonicalOrigin(request, env = {}) {
   const url = new URL(request.url);
-  if (url.hostname === "localhost" || url.hostname === "127.0.0.1") {
-    return `${url.origin}/api/auth/callback`;
+  if (url.hostname === "localhost" || url.hostname === "127.0.0.1") return url.origin;
+  return String(env.APP_ORIGIN || "https://sagittaiq.com").replace(/\/+$/, "");
+}
+
+export function callbackUrl(request, env = {}) {
+  return `${canonicalOrigin(request, env)}/api/auth/callback`;
+}
+
+// WorkOS rotates refresh tokens and briefly answers 429 when two refreshes collide.
+// One short retry rides that out instead of signing the person out.
+export async function refreshWithRetry(session) {
+  try {
+    return await session.refresh();
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return session.refresh();
   }
-  return "https://sagittaiq.com/api/auth/callback";
 }
 
 export function readCookie(request, name) {
@@ -81,7 +107,7 @@ export async function verifiedSession(request, env, { refresh = false } = {}) {
 
   let result = await session.authenticate();
   if (!result.authenticated && refresh) {
-    result = await session.refresh();
+    result = await refreshWithRetry(session);
   }
   return result;
 }
@@ -113,7 +139,12 @@ export async function ensureBetaInvitation(env, email) {
   const invitations = await workos.userManagement.listInvitations({ email: normalizedEmail, limit: 10 });
   const pending = invitations.data?.find((invitation) => invitation.state === "pending");
   if (pending) {
-    return { status: "invitation_pending", expiresAt: pending.expiresAt || "" };
+    return {
+      status: "invitation_pending",
+      invitationId: pending.id,
+      acceptInvitationUrl: pending.acceptInvitationUrl || "",
+      expiresAt: pending.expiresAt || ""
+    };
   }
 
   const invitation = await workos.userManagement.sendInvitation({
@@ -124,6 +155,7 @@ export async function ensureBetaInvitation(env, email) {
   return {
     status: "invitation_sent",
     invitationId: invitation.id,
+    acceptInvitationUrl: invitation.acceptInvitationUrl || "",
     expiresAt: invitation.expiresAt || ""
   };
 }

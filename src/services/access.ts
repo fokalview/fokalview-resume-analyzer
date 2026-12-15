@@ -28,32 +28,6 @@ export function clearStoredAccess() {
   sessionStorage.removeItem(EMAIL_STORAGE_KEY);
 }
 
-export type BetaAccessResult = {
-  ok: boolean;
-  pinCreated: boolean;
-  invitation: {
-    status: "invitation_sent" | "invitation_pending" | "account_exists" | "unavailable" | "failed";
-    expiresAt?: string;
-    message?: string;
-  };
-};
-
-export async function validateAccessCode(code: string, email = "", userPin = ""): Promise<BetaAccessResult> {
-  const response = await fetch("/api/access", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ code, email: normalizeEmail(email), userPin: userPin.trim() })
-  });
-
-  const payload = await response.json();
-
-  if (!response.ok) {
-    throw new Error(payload.error || "Access code was not accepted.");
-  }
-
-  return payload as BetaAccessResult;
-}
-
 export type VerifiedAuthSession = {
   authenticated: true;
   user: {
@@ -70,6 +44,8 @@ export type VerifiedAuthSession = {
   permissions?: string[];
 };
 
+// Returns null only when the server says the person is signed out (401).
+// Any other failure throws, so a brief outage is not mistaken for a sign-out.
 export async function getVerifiedAuthSession(): Promise<VerifiedAuthSession | null> {
   const response = await fetch("/api/auth/session", {
     credentials: "same-origin",
@@ -77,9 +53,9 @@ export async function getVerifiedAuthSession(): Promise<VerifiedAuthSession | nu
   });
 
   if (response.status === 401) return null;
+  if (!response.ok) throw new Error(`Session check failed (${response.status}).`);
   const payload = await response.json();
-  if (!response.ok || !payload.authenticated) return null;
-  return payload as VerifiedAuthSession;
+  return payload.authenticated ? (payload as VerifiedAuthSession) : null;
 }
 
 function normalizeEmail(value: string) {

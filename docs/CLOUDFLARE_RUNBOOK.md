@@ -23,14 +23,17 @@ Configured through Cloudflare Pages project settings:
 - `ARTIFICIAL_INTELLIGENCE_PROVIDER`
 - `ARTIFICIAL_INTELLIGENCE_MODEL`
 - `APPLICATION_SYNC_SALT`
-- `BETA_ACCESS_CODE`
+- `BETA_ACCESS_CODE` (identity-salt fallback only; it no longer admits anyone)
 - `ADMIN_ACCESS_CODE`
 - `OWNER_ACCESS_CODE`
 - `WORKOS_API_KEY`
 - `WORKOS_CLIENT_ID`
 - `WORKOS_COOKIE_PASSWORD`
+- `RESEND_API_KEY` and `EMAIL_FROM` (waitlist and invitation emails)
+- Optional: `EMAIL_REPLY_TO`, `OWNER_NOTIFY_EMAIL`, `APP_ORIGIN`, `WAITLIST_THANK_YOU_EMAIL`
 
 Use encrypted secrets for credentials and access codes. Redeploy after changing them.
+Setup and testing for email and invitations are in `DEPLOY_CLOUDFLARE.md`.
 
 ## WorkOS AuthKit Deployment
 
@@ -39,12 +42,14 @@ Before deploying verified-account login:
 1. Confirm the three WorkOS secrets above exist in the production Pages environment.
 2. Apply `migrations/0016_workos_verified_identity.sql` to D1.
 3. Confirm WorkOS redirect URIs and sign-out redirects include the production and
-   localhost URLs recorded in the project journal.
+   localhost URLs recorded in the project journal, and that the sign-in endpoint
+   is `https://sagittaiq.com/api/auth/login`.
 4. Keep public sign-up disabled while SagittaIQ operates as an invite-only beta.
 5. Deploy, then test login, callback, session refresh, identity linkage, and logout.
 
-The beta code and PIN flow controls invitation admission only. Candidate APIs
-require verified WorkOS sessions. Preserve the existing identity salt and verify
+Admission is by WorkOS invitation, sent from a contact's details in `/admin`.
+The beta code and PIN form is retired, and `/api/access` answers 410 unless
+`LEGACY_BETA_ACCESS=on`. Candidate APIs require verified WorkOS sessions. Preserve the existing identity salt and verify
 that an existing candidate retains their ID and records after sign-in.
 
 ## Standard Deployment

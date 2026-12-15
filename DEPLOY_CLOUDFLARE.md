@@ -29,7 +29,7 @@ Root directory: /
 ARTIFICIAL_INTELLIGENCE_PROVIDER = openai
 ARTIFICIAL_INTELLIGENCE_MODEL = gpt-5.4-mini
 ARTIFICIAL_INTELLIGENCE_API_KEY = your real key, encrypted as a secret
-BETA_ACCESS_CODE = your private beta invite code, encrypted as a secret
+BETA_ACCESS_CODE = keep it if it is already set; it no longer opens the app (see below)
 ADMIN_ACCESS_CODE = your private admin dashboard code, encrypted as a secret
 OWNER_ACCESS_CODE = optional owner override code, encrypted as a secret
 CLOUDFLARE_AI_MODEL = @cf/meta/llama-3.1-8b-instruct
@@ -37,9 +37,15 @@ WORKOS_API_KEY = encrypted WorkOS key
 WORKOS_CLIENT_ID = WorkOS client ID
 WORKOS_COOKIE_PASSWORD = encrypted random secret, at least 32 characters
 APPLICATION_SYNC_SALT = encrypted stable identity salt
+RESEND_API_KEY = Resend API key with sending access, encrypted as a secret
+EMAIL_FROM = SagittaIQ <hello@sagittaiq.com> (an address on your verified Resend domain)
+EMAIL_REPLY_TO = optional inbox that receives replies to SagittaIQ emails
+OWNER_NOTIFY_EMAIL = optional address that gets a notice for each new waitlist signup
 ```
 
-For the API key and access codes, choose the encrypted/secret option. Do not add them as normal plaintext variables.
+For the API keys and access codes, choose the encrypted/secret option. Do not add them as normal plaintext variables.
+
+People now get in by WorkOS invitation, so the beta code admits no one. Do not delete `BETA_ACCESS_CODE` if it is set: when `APPLICATION_SYNC_SALT` is not set, the beta code is the salt for saved identity hashes, and changing it would disconnect existing records from their owners.
 
 7. Use Node.js 24 LTS and `npm ci` for reproducible builds. Register the configured production callback `https://sagittaiq.com/api/auth/callback` with WorkOS. Other production domains require an explicit callback configuration change. Redeploy after adding secrets.
 
@@ -62,7 +68,9 @@ You want:
   "provider": "openai",
   "model": "gpt-5.4-mini",
   "hasArtificialIntelligenceApiKey": true,
-  "betaAccessEnabled": true,
+  "betaAccessEnabled": false,
+  "emailConfigured": true,
+  "ownerSignupNotices": true,
   "adminAccessEnabled": true
 }
 ```
@@ -78,6 +86,50 @@ https://your-project.pages.dev/admin
 It requires `ADMIN_ACCESS_CODE` or `OWNER_ACCESS_CODE`. The browser stores the entered admin code in session storage only, and the backend enforces the code before returning consolidated data from `/api/admin/summary`.
 
 This is a temporary second-level access model. For production student tracking, replace shared admin codes with named user accounts and role-based access control.
+
+## Sign-in, Invitations And Email
+
+People get in by invitation. Public sign-up stays off in WorkOS, and the waitlist is the way in.
+
+1. Someone joins the waitlist. SagittaIQ emails them a thank-you and, when `OWNER_NOTIFY_EMAIL` is set, emails you a notice.
+2. You open the contact in `/admin` and choose **Invite to SagittaIQ**. SagittaIQ creates a WorkOS invitation and emails the person a welcome with their sign-up link. Their follow-up plan moves to Contacted with a dated note.
+3. They create their account from the link. Returning users choose **Sign in** on any device.
+
+If the welcome email can't be sent, the contact drawer shows the sign-up link so you can copy it and send it yourself. Links expire after 7 days. **Invite again** re-sends the current link, or a new one once it has expired. People who already have an account are not emailed.
+
+Email never blocks a signup or an invitation. If Resend is not configured or fails, the waitlist entry is still saved and the admin still gets the link. `/api/health` reports `emailConfigured` and `ownerSignupNotices`.
+
+### One-Time Setup
+
+Resend, which sends the emails:
+
+1. Create a Resend account and add the domain `sagittaiq.com`.
+2. Add the DNS records Resend lists to the `sagittaiq.com` zone in Cloudflare DNS, then verify the domain in Resend.
+3. Create an API key with sending access. Save it in Pages as the encrypted secret `RESEND_API_KEY`. Never commit it or paste it into chats or issues.
+4. Set `EMAIL_FROM` to an address on that domain, for example `SagittaIQ <hello@sagittaiq.com>`. The address needs no mailbox, but it must be on the domain you verified, so a Gmail address won't send. If you verified a subdomain, use that exact subdomain.
+5. Set `EMAIL_REPLY_TO` and `OWNER_NOTIFY_EMAIL` to the inbox you read (a Gmail address is fine), then redeploy. This project's settings come from `wrangler.toml`, so the dashboard only accepts Secrets: save these three as Secrets. The code reads them the same way.
+6. Optional: Cloudflare Email Routing (free) can forward `hello@sagittaiq.com` to that inbox, for people who write to the address directly.
+
+At the time of writing (December 2026), Resend's free plan allows 100 emails a day and 3,000 a month.
+
+WorkOS dashboard:
+
+1. Under Applications, Redirects: set the sign-in endpoint to `https://sagittaiq.com/api/auth/login` and keep `https://sagittaiq.com/api/auth/callback` as a redirect URI. Sign-in that starts from an invitation link then comes back through SagittaIQ.
+2. Keep public sign-up disabled.
+3. Optional: WorkOS also emails its own invitation. To send only the SagittaIQ welcome, turn off the invitation email under Emails. Then test with an address you control, because people who sign up with a password may be asked to confirm their email with a code.
+
+Optional settings:
+
+- `APP_ORIGIN`: the address used for sign-in and for links in emails. Defaults to `https://sagittaiq.com`.
+- `WAITLIST_THANK_YOU_EMAIL = off`: stops the thank-you email.
+- `LEGACY_BETA_ACCESS = on`: brings back the retired access-code check. Leave it unset.
+
+### Test After Deploying
+
+1. Join the waitlist with an address you can read. Check for the thank-you and, if set, the owner notice.
+2. In `/admin`, open that contact and choose **Invite to SagittaIQ**. Check for the welcome email.
+3. Open the link, create the account and confirm you land signed in.
+4. Sign out, then sign in again on another browser or your phone.
 
 ## D1 Storage For Captured Job And Resume Context
 
