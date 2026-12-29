@@ -40,6 +40,12 @@ each one starts with its level.
   explains the prefixes.
 - **Radio buttons:** the template and level pickers now undo the global 48px,
   full-width input size, so each radio button lines up with its label.
+- **Production database:** migration 0023 was applied to the production D1
+  database at about 14:27 ET from the Cloudflare D1 console, before this code
+  deployed. A Time Travel bookmark was recorded first:
+  `000002db-00000000-00005150-5bf49f6715bad56b25e26d3919e616dd`. The `tier`
+  column was confirmed (TEXT, NOT NULL, default `'writer'`). There were no writer
+  codes yet, so no old `SIQ-` codes exist in production.
 
 ### Why
 
@@ -71,9 +77,8 @@ its uses. Refusing instead of downgrading keeps the promise a Premium code makes
 
 ### Risks And Open Questions
 
-- Migration 0023 must run on the production database before this code deploys.
-  Until then, the new code says the writer isn't set up. The code that is live
-  now keeps working after the migration, because it names its columns.
+- Any new database setup must run migration 0023 before this code deploys.
+  Without the `tier` column, the writer says it isn't set up.
 - Pro and Premium haven't run against the live Claude API yet. Check one real
   draft of each after release.
 - Writer AI shares the free daily Workers AI allowance with the review.
