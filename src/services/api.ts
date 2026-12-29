@@ -1,4 +1,4 @@
-import type { ResumeAnalysis } from "../types";
+import type { ResumeAnalysis, ResumeAnswer, ResumeWriterResult } from "../types";
 import type { ResumePosition } from "./resumeSources";
 import { getStoredAccessCode, getStoredUserEmail } from "./access";
 
@@ -27,6 +27,20 @@ export async function analyzeResume(input: {
   }
 
   return payload as ResumeAnalysis;
+}
+
+// Rewrites the resume behind a saved review. A first write needs a writer code; the server
+// counts a use only when a draft is written. Sending draftId with answers updates that
+// draft instead, without using the code.
+export async function writeResume(input: { reportId: string; code?: string; draftId?: string; answers?: ResumeAnswer[] }): Promise<ResumeWriterResult> {
+  const response = await fetch("/api/resume-writer", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input)
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.error || "The resume writer couldn't finish. Try again.");
+  return payload as ResumeWriterResult;
 }
 
 export async function saveResumeRecord(input: {

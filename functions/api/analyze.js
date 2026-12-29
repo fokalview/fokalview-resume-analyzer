@@ -1,5 +1,6 @@
 import { applyDeterministicScoring } from "./scoring.js";
 import { ensureUser } from "./identity.js";
+import { readAiConfig } from "../lib/ai-config.js";
 import { ResumeSourceError, readSourceJson, requireOwnedSource, legacyAnalysisSource } from "../lib/resume-sources.js";
 
 const responseSchema = {
@@ -412,26 +413,6 @@ async function analyzeWithOpenAICompatibleChat(prompt, config) {
   const outputText = payload?.choices?.[0]?.message?.content;
   if (!outputText) throw new Error("AI provider returned no analyzable text.");
   return JSON.parse(outputText);
-}
-
-function readAiConfig(env) {
-  const apiKey = env.ARTIFICIAL_INTELLIGENCE_API_KEY || env.AI_API_KEY || env.OPENAI_API_KEY;
-  const requestedProvider = env.ARTIFICIAL_INTELLIGENCE_PROVIDER || env.AI_PROVIDER;
-  return {
-    provider: (requestedProvider || (!apiKey && env.AI ? "cloudflare-workers-ai" : "openai")).toLowerCase(),
-    apiKey,
-    model:
-      env.ARTIFICIAL_INTELLIGENCE_MODEL ||
-      env.AI_MODEL ||
-      env.OPENAI_MODEL ||
-      "gpt-5.4-mini",
-    baseUrl:
-      env.ARTIFICIAL_INTELLIGENCE_BASE_URL ||
-      env.AI_BASE_URL ||
-      "https://api.openai.com/v1",
-    workersAi: env.AI,
-    cloudflareModel: env.CLOUDFLARE_AI_MODEL || "@cf/meta/llama-3.1-8b-instruct"
-  };
 }
 
 async function extractJobWithWorkersAi({ targetRole, jobContext }, config) {

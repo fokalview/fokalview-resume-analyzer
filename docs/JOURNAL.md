@@ -6,6 +6,134 @@ what was learned, and what still needs attention.
 
 <!-- NEW_ENTRIES_BELOW -->
 
+## 2026-12-29 11:44 ET - Resume writer with writer codes and Word download
+
+### Objective
+
+Let SagittaIQ write an updated resume from a saved review, with the recommended
+changes applied. Unlock it with secret codes that are random, tied to an
+account and logged. Deliver the result as a Word file plus an on-screen preview,
+in ATS-friendly templates. Ask short questions about missing information and
+write the person's answers back into the resume.
+
+### Completed
+
+- **Writer:** the report has a new **Resume writer** tab, backed by
+  `POST /api/resume-writer`. It rewrites the resume behind a saved review, using
+  the review's improvements and keyword gaps.
+- **No invented facts:** the instructions forbid new employers, titles, dates,
+  skills or numbers. What the resume can't support goes to a "gaps" list as a
+  question for the person.
+- **Check against the original:** a code check then compares the draft with the
+  original resume. It flags:
+  - numbers that aren't in the original
+  - job keywords the review said were missing
+  - job titles and employers that aren't in the original
+  - skills-list items that aren't in the original
+
+  Flagged details are highlighted in the preview.
+- **Questions and answers:** a **Fill in what's missing** area.
+  - Before the first draft, it asks about the review's high-priority
+    improvements and the job keywords the resume doesn't show.
+  - After a draft, it asks about whatever the writer still couldn't back up.
+  - The writer uses answers as facts. **Add my answers to the resume** rewrites
+    the draft with every answer so far.
+  - That update doesn't use the code, and each draft can be updated 3 times
+    within a day. A one-statement reservation keeps parallel requests within
+    that limit.
+  - Blank answers and a plain "no" are dropped. Answers are never stored.
+- **Templates:** three original templates (Classic, Modern, Compact). They are
+  SagittaIQ's own designs, with no copied university templates or names.
+  - One column, real Word headings and bullet lists, dates on a right tab stop.
+  - No tables, text boxes, images, headers or footers.
+  - The Word file is built in the browser from the draft. The template can be
+    changed without writing again.
+  - The file's author is the person, not SagittaIQ.
+- **Writer codes:** made in `/admin` → **Writer codes**.
+  - Each code is random: `SIQ-` plus 12 characters, with no look-alike
+    characters.
+  - Only its SHA-256 hash is stored, and the code is shown once.
+  - A code made for an email works only for that verified email. A code made
+    without one is claimed by the first account that uses it.
+  - Uses and expiry are limited, and a code can be turned off.
+  - Every attempt is logged in `resume_writer_events`.
+- **Counting uses:** one conditional update counts a use before writing, so two
+  requests can't share the last use. Failures give the use back. Ten wrong codes
+  in a day pause attempts for that account. A used-up code can still finish the
+  drafts it made; a turned-off or expired code can't.
+- **The writer's AI:** chosen separately from the review's AI. The writer uses
+  Claude when `ANTHROPIC_API_KEY` is set (`claude-haiku-5-5` by default, with
+  structured JSON output). Otherwise it uses Workers AI's free allowance
+  (`@cf/meta/llama-3.3-70b-instruct-fp8-fast` in JSON mode).
+  `WRITER_AI_PROVIDER` and `WRITER_AI_MODEL` override the choice.
+- **Production database:** migration 0022 was applied to the production D1
+  database at 12:53 ET from the Cloudflare D1 console. A Time Travel bookmark
+  was recorded first: `000002d9-00000000-00005150-244da5e26bdead9ab107aec056d28220`.
+  Both tables and all four indexes were confirmed, and no existing table
+  changed.
+- **Other changes:**
+  - `readAiConfig` moved to `functions/lib/ai-config.js`, shared by the review
+    and the writer.
+  - The writer and code endpoints reject cross-site writes like the other
+    candidate and admin endpoints.
+
+### Why
+
+The review already tells people what to change. Writing the change for them is
+the step most likely to save them time. It is also the step most likely to go
+wrong if an AI pads a resume. So the safeguards come from the code itself:
+- the AI is told to use only facts from the person's resume
+- a separate code check compares the draft with that resume
+- the person sees what was flagged, and what couldn't be added, before sending
+
+Codes keep AI cost bounded and let the owner choose who gets the writer during
+the beta.
+
+### Verification
+
+- `npm run test:coverage`: 180 tests pass, with 92.7% line coverage. New tests
+  cover:
+  - code format and how typed codes are read
+  - admin access, and that codes and emails are stored only as hashes
+  - email binding and first-account claiming
+  - turned-off, expired and used-up codes
+  - the race for the last use, and use refunds
+  - the daily limit on wrong codes
+  - the Claude, Workers AI and OpenAI request formats
+  - the original-resume check
+  - Word package structure, reading order, escaping, page size and margins
+- Mutation checks confirmed that the tests catch:
+  - a removed use limit
+  - a missing refund or email check
+  - storing a code or email in plain text
+  - an ignored Claude stop reason
+  - a provider setting that is ignored
+- `npx playwright test`: 128 browser tests pass. New ones cover the writer flow
+  and Word download (each XML part parsed by the browser), template switching
+  without a second request, a refused code, 320px and 390px layouts, the
+  scroll position after writing, and the admin code flow against the local D1.
+- The sample Word files passed Office Open XML schema validation and rendered
+  correctly in LibreOffice for all three templates.
+- `npm run build` and `npm run pages:check` pass.
+
+### Risks And Open Questions
+
+- The free Workers AI model writes less well than Claude. Cloudflare says its
+  JSON mode can fail; when it does, the person's use is given back.
+- The Claude structured-output request matches Anthropic's documented format
+  but has not yet run against the live API. Check one real draft after the key
+  is added.
+- The original-resume check matches words, so it can flag a fair rewording (for
+  example "MS Excel" for "Microsoft Excel"). It flags these and never removes
+  them.
+
+### Next Steps
+
+- After the deploy, make a code for the owner's account and write a test
+  resume from a saved review.
+- Decide between free Workers AI and Claude for the writer. To use Claude, add
+  `ANTHROPIC_API_KEY` as a production secret.
+
 ## 2026-12-29 06:25 ET - Send signup notices to more than one address
 
 ### Objective

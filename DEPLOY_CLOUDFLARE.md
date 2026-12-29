@@ -131,6 +131,51 @@ Optional settings:
 3. Open the link, create the account and confirm you land signed in.
 4. Sign out, then sign in again on another browser or your phone.
 
+## Resume Writer
+
+Signed-in people can have SagittaIQ rewrite their resume from one of their saved reviews: **Readiness report → Resume writer**. It needs a writer code from the admin workspace. The writer uses only facts from the person's own resume and lists anything it can't back up. The person sees a preview and downloads a Word file in one of three ATS-friendly templates: Classic, Modern or Compact.
+
+How it works for the person:
+1. They open **Resume writer** on a saved review, enter their code and pick a template.
+2. **Fill in what's missing** (optional) asks a few short questions from the review, such as the job keywords their resume doesn't show. Their answers go into the first draft as facts.
+3. They get a preview and a Word download. Anything the draft has that isn't in their resume or their answers is flagged for them to check.
+4. Whatever the writer still couldn't back up appears as new questions. They answer and choose **Add my answers to the resume**. The writer rewrites the draft with every answer so far, without using the code again. Each draft can be updated 3 times within a day.
+
+A plain "no" or a blank answer is left out. Answers are sent with each request and never stored.
+
+### One-Time Setup
+
+1. Add the two writer tables to the production database with `migrations/0022_resume_writer_codes.sql`. The migration only creates tables and indexes (`CREATE TABLE IF NOT EXISTS`). Apply it the same way as earlier additive changes:
+   - Record a D1 Time Travel bookmark first.
+   - Run the file against production, with either `npx wrangler d1 execute DB --remote --file migrations/0022_resume_writer_codes.sql` or the D1 console in the Cloudflare dashboard.
+   - Confirm that `resume_writer_codes` and `resume_writer_events` exist.
+
+   Until this is done, the writer and the **Writer codes** page say they are not set up. Nothing else breaks.
+2. Choose which AI writes resumes. The writer picks its own AI, separate from the resume review:
+   - **Free (the default):** with no extra settings, it uses Cloudflare Workers AI through the existing `AI` binding, with the model `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. This counts against the account's free daily Workers AI allowance, which the review also uses.
+   - **Claude:** create an API key in the Claude Console. In Cloudflare, add it as the production secret `ANTHROPIC_API_KEY`. The writer then uses `claude-haiku-5-5`. For stronger writing, also add the secret `WRITER_AI_MODEL = claude-sonnet-5-5`.
+   - **A specific provider:** set `WRITER_AI_PROVIDER` to `anthropic`, `cloudflare-workers-ai`, `openai` or `openai-compatible`. `openai` and `openai-compatible` use the review's `ARTIFICIAL_INTELLIGENCE_*` settings. `WRITER_AI_MODEL` changes the model for whichever provider is used.
+3. Redeploy so new secrets take effect.
+
+### Making Codes
+
+Open `/admin` → **Writer codes** → **Make a code**.
+
+- **Email (optional):** only someone signed in with that verified email can use the code. Leave it blank and the first account that uses the code claims it.
+- **Uses allowed:** 1 to 25. The default is 3.
+- **Days until it expires:** 1 to 365. The default is 30.
+- **Note (optional):** who the code is for, or where you gave it out.
+
+The code appears once, so copy it right away. SagittaIQ stores only a hash of each code. For a code made for an email, it stores a hash of the email and a masked hint such as `mi•••@example.com`, never the address itself.
+
+Every attempt is logged in `resume_writer_events`: written, updated with answers, failed, wrong account, turned off, expired or used up. Each code shows its last 10 attempts. The log never stores resume text, answers or drafts.
+
+How uses are counted:
+- A use counts only when a draft is written. If the AI fails, the use is given back.
+- Adding answers to a draft, switching templates and downloading again never use the code. A turned-off or expired code also stops updates to its drafts.
+- After 10 wrong codes in a day, that account can't try more codes until the next day.
+- **Turn off** stops a code right away.
+
 ## D1 Storage For Captured Job And Resume Context
 
 The app can sync saved job/application context and structured resume workforce profiles to Cloudflare D1. Candidate records require a verified WorkOS session and current storage consent. A beta code only admits a user to the invitation flow.

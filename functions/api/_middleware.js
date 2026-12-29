@@ -1,6 +1,6 @@
 import { readCookie, refreshWithRetry, SESSION_COOKIE, sessionCookie, workosClient } from "../lib/workos.js";
 
-const PROTECTED_PATH = /^\/api\/(applications|resume-records|resume-sources|analyze|admin\/outreach|admin\/invite)\/?$/;
+const PROTECTED_PATH = /^\/api\/(applications|resume-records|resume-sources|analyze|resume-writer|admin\/outreach|admin\/invite|admin\/resume-writer-codes)\/?$/;
 
 export async function onRequest(context) {
   const blocked = rejectCrossSiteMutation(context.request);

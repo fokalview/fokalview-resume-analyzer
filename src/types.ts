@@ -102,3 +102,51 @@ export type ResumeAnalysis = {
     note: string;
   }>;
 };
+
+export type ResumeDraftEntry = {
+  title: string;
+  organization: string;
+  location: string;
+  dates: string;
+  bullets: string[];
+};
+
+export type ResumeDraftSection = {
+  heading: string;
+  entries: ResumeDraftEntry[];
+  lines: string[];
+};
+
+// An updated resume written by the resume writer from a saved review.
+export type ResumeDraft = {
+  name: string;
+  headline: string;
+  contact: string[];
+  summary: string;
+  sections: ResumeDraftSection[];
+  changes: string[];
+  gaps: Array<{ item: string; question: string }>;
+};
+
+// A detail in the draft that could not be found in the original resume.
+export type ResumeReviewNote = {
+  kind: "keyword" | "number" | "title" | "organization" | "skill";
+  text: string;
+};
+
+// The person's reply to a missing-information question. The writer treats it as a fact.
+export type ResumeAnswer = {
+  item: string;
+  question: string;
+  answer: string;
+};
+
+export type ResumeWriterResult = {
+  draft: ResumeDraft;
+  review: ResumeReviewNote[];
+  draftId: string; // send back with answers to update this draft without using the code
+  revisionsLeft: number;
+  usesLeft: number;
+  usesAllowed: number;
+  expiresAt: string | null;
+};
