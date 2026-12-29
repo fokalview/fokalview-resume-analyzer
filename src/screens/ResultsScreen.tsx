@@ -1,22 +1,25 @@
-import { AlertCircle, BriefcaseBusiness, CheckCircle2, CircleCheck, Download, ListChecks, Target } from "lucide-react";
+import { AlertCircle, BriefcaseBusiness, CheckCircle2, CircleCheck, Download, FileText, ListChecks, Target } from "lucide-react";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { InlineNotice, PageHeader } from "../components/ExperienceUI";
+import { ResumeWriter } from "../components/ResumeWriter";
 import { ScoreContext } from "../components/ScoreContext";
 import { downloadResumeReport } from "../services/report";
 import type { JobHandoff, ResumeAnalysis } from "../types";
 
-type ReportTab = "overview" | "recommendations" | "alignment";
+type ReportTab = "overview" | "recommendations" | "alignment" | "writer";
 
 export default function ResultsScreen({
   analysis,
   jobHandoff,
   onOpenTracker,
-  hasOpportunity = false
+  hasOpportunity = false,
+  reportId = ""
 }: {
   analysis: ResumeAnalysis;
   jobHandoff: JobHandoff;
   onOpenTracker: () => void;
   hasOpportunity?: boolean;
+  reportId?: string;
 }) {
   const [tab, setTab] = useState<ReportTab>("overview");
   const highPriority = analysis.improvements.filter((item) => item.priority === "High").length;
@@ -72,6 +75,7 @@ export default function ResultsScreen({
         <ReportTabButton active={tab === "overview"} onClick={() => setTab("overview")} icon={<Target size={17} />} label="Overview" />
         <ReportTabButton active={tab === "recommendations"} onClick={() => setTab("recommendations")} icon={<ListChecks size={17} />} label="Priority actions" />
         <ReportTabButton active={tab === "alignment"} onClick={() => setTab("alignment")} icon={<CircleCheck size={17} />} label="Opportunity alignment" />
+        <ReportTabButton active={tab === "writer"} onClick={() => setTab("writer")} icon={<FileText size={17} />} label="Resume writer" />
       </nav>
 
       {tab === "overview" && (
@@ -154,6 +158,8 @@ export default function ResultsScreen({
           </div>
         </div>
       )}
+
+      {tab === "writer" && <ResumeWriter key={reportId} reportId={reportId} analysis={analysis} />}
     </section>
   );
 }

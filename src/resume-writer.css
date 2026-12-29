@@ -1,0 +1,547 @@
+/* Resume writer: code form, template choice, preview and notes. */
+.resume-writer {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.resume-writer-form {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.resume-writer-code {
+  display: grid;
+  gap: 6px;
+  max-width: 380px;
+}
+
+.resume-writer-code label,
+.resume-template-options legend {
+  font-weight: 800;
+  font-size: 0.88rem;
+}
+
+.resume-writer-code input {
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.resume-writer-code input:focus-visible {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: var(--focus-ring);
+}
+
+.resume-writer-code small,
+.resume-writer-actions small,
+.resume-template-option small {
+  color: var(--text-muted);
+  font-size: 0.79rem;
+  line-height: 1.45;
+}
+
+.resume-template-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.resume-template-options legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.resume-template-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 10px;
+  align-items: start;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-soft);
+  cursor: pointer;
+}
+
+.resume-template-option input {
+  margin: 3px 0 0;
+  accent-color: var(--brand);
+}
+
+.resume-template-option small {
+  grid-column: 2;
+}
+
+.resume-template-option:has(input:checked) {
+  border-color: var(--brand);
+  background: var(--surface);
+  box-shadow: var(--focus-ring);
+}
+
+.resume-writer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.resume-writer-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (min-width: 1180px) {
+  .resume-writer-result {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  }
+}
+
+.resume-writer-page {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.resume-writer-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.resume-writer-toolbar p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.resume-writer-notes {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.resume-writer-notes section {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.resume-writer-notes .resume-writer-check {
+  border-left: 4px solid var(--warning);
+}
+
+.resume-writer-notes h3 {
+  margin: 0 0 6px;
+  font-size: 0.92rem;
+}
+
+.resume-writer-notes p {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.resume-writer-notes ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+/* Missing-information questions: before the first draft (in the form) and after it. */
+.resume-writer-questions {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.resume-writer-form .resume-writer-questions {
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.resume-writer-questions h3 {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.resume-writer-questions > p {
+  margin: -6px 0 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.resume-question {
+  display: grid;
+  gap: 5px;
+}
+
+.resume-question label {
+  display: grid;
+  gap: 2px;
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+
+.resume-question label span {
+  color: var(--text-muted);
+}
+
+.resume-question textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 54px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.86rem;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.resume-question textarea:focus-visible {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: var(--focus-ring);
+}
+
+.resume-question-actions {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.resume-question-actions small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+/* The preview is a white page in both themes, like a printed resume. */
+.resume-paper {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 8.5in;
+  min-width: 0;
+  padding: var(--resume-margin);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #ffffff;
+  box-shadow: var(--shadow-panel);
+  color: #222222;
+  font-family: var(--resume-font);
+  font-size: var(--resume-body);
+  line-height: var(--resume-line);
+  overflow-wrap: anywhere;
+}
+
+.resume-paper p {
+  margin: 0;
+}
+
+.resume-paper .resume-name {
+  color: var(--resume-accent);
+  font-size: var(--resume-name);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: var(--resume-align);
+}
+
+.resume-paper .resume-headline {
+  color: var(--resume-accent);
+  font-size: calc(var(--resume-body) + 1pt);
+  text-align: var(--resume-align);
+}
+
+.resume-paper .resume-contact {
+  text-align: var(--resume-align);
+}
+
+.resume-paper h4 {
+  margin: var(--resume-heading-space) 0 3pt;
+  color: var(--resume-accent);
+  font-size: var(--resume-heading);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.resume-paper.heading-caps h4 {
+  text-transform: uppercase;
+}
+
+.resume-paper.heading-rule h4 {
+  padding-bottom: 1pt;
+  border-bottom: 0.75pt solid var(--resume-accent);
+}
+
+.resume-paper .resume-entry {
+  margin-top: var(--resume-entry-space);
+}
+
+.resume-paper .resume-entry-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 12pt;
+}
+
+.resume-paper .resume-entry-right {
+  margin-left: auto;
+}
+
+.resume-paper ul {
+  margin: 0;
+  padding-left: 0.25in;
+}
+
+.resume-paper li {
+  margin-top: var(--resume-bullet-space);
+}
+
+.resume-paper .resume-line + .resume-line {
+  margin-top: 1pt;
+}
+
+.resume-paper mark {
+  padding: 0 1px;
+  border-radius: 2px;
+  background: #ffe69c;
+  color: inherit;
+}
+
+@media (max-width: 640px) {
+  .resume-paper {
+    padding: 18px 14px;
+    font-size: calc(var(--resume-body) * 0.9);
+  }
+
+  .resume-paper .resume-name {
+    font-size: calc(var(--resume-name) * 0.85);
+  }
+}
+
+/* Admin: resume writer codes */
+.writer-codes {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.writer-codes-form,
+.writer-codes-list,
+.writer-code-created {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+}
+
+.writer-codes h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.writer-codes-form p,
+.writer-codes-empty {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.writer-codes-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 12px 16px;
+}
+
+.writer-codes-field {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  min-width: 0;
+}
+
+.writer-codes-email,
+.writer-codes-note {
+  grid-column: span 2;
+}
+
+@media (max-width: 640px) {
+  .writer-codes-email,
+  .writer-codes-note {
+    grid-column: auto;
+  }
+}
+
+.writer-codes-field label,
+.writer-code-created label {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.writer-codes-field input,
+.writer-code-created input {
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.writer-codes-field small {
+  color: var(--text-subtle);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.writer-code-created {
+  border-color: var(--brand);
+}
+
+.writer-code-created > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.writer-code-created input {
+  flex: 1 1 220px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 16px;
+  letter-spacing: 0.06em;
+}
+
+.writer-code-created p {
+  margin: 0;
+  color: var(--warning);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.writer-codes-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.writer-code-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px 0 4px;
+  border-top: 1px solid var(--border);
+}
+
+.writer-code-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.writer-code-head strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 15px;
+}
+
+.writer-code-status {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.writer-code-status.active {
+  background: #dff3ee;
+  color: #0f5f55;
+}
+
+.writer-code-card dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.writer-code-card dt {
+  color: var(--text-subtle);
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.writer-code-card dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.writer-code-card details {
+  font-size: 13px;
+}
+
+.writer-code-card details ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--text-muted);
+}
+
+.writer-code-card > .workspace-quiet {
+  justify-self: start;
+}
+
+.writer-code-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  font-size: 13px;
+}
+
+.writer-code-confirm .writer-code-danger {
+  border-color: var(--danger);
+  background: var(--danger);
+}
+
+.resume-question-actions .secondary-action {
+  font-size: 0.88rem;
+}

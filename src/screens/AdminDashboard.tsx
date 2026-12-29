@@ -7,6 +7,7 @@ import {
   BriefcaseBusiness,
   Building2,
   Download,
+  KeyRound,
   LockKeyhole,
   LogOut,
   MessageSquare,
@@ -22,6 +23,7 @@ import { csvForRecords, displayValue, flattenRecord } from "../lib/waitlistExpor
 import { OutreachEditor } from "../components/OutreachEditor";
 import { InviteButton } from "../components/InviteButton";
 import { ResumeSourceLibrary } from "../components/ResumeSourceLibrary";
+import { WriterCodes } from "../components/WriterCodes";
 import "../admin-clarity.css";
 
 type CountItem = { label: string; count: number; percentAffected?: number };
@@ -443,7 +445,7 @@ export default function AdminDashboard() {
           {!summary && !error && <div className="workspace-loading" role="status"><RefreshCw size={20} className="spin" /><h1>Opening your workspace</h1><p>Loading contacts and reports…</p></div>}
           {summary && <>
             <div className="workspace-heading">
-              <div><p className="workspace-eyebrow">{view === "waitlist" || view === "followups" ? "People, context, next steps" : "Your complete workforce intelligence"}</p><h1>{WORKSPACE_HEADINGS[view].title}</h1><p>{WORKSPACE_HEADINGS[view].description}</p></div>
+              <div><p className="workspace-eyebrow">{view === "writer" ? "Resume writer access" : view === "waitlist" || view === "followups" ? "People, context, next steps" : "Your complete workforce intelligence"}</p><h1>{WORKSPACE_HEADINGS[view].title}</h1><p>{WORKSPACE_HEADINGS[view].description}</p></div>
               <div className="workspace-sync" role="status">{isLoading ? "Refreshing…" : dataIsStale ? "Showing previous results" : `Updated ${formatDateTime(summary.meta.lastLoadedAt)}`}</div>
             </div>
             {(view === "waitlist" || view === "followups") && <>
@@ -474,6 +476,7 @@ export default function AdminDashboard() {
                 <RecordPager page={currentPage} pages={pages} total={listRecords.length} onPage={setPage} />
               </section>
             </>}
+            {view === "writer" && <WriterCodes key={accessCode} adminCode={accessCode} />}
             {view === "reports" && <WorkspaceReports summary={summary} onNavigate={navigate} outreach={outreach} outreachReady={outreachReady} outreachError={outreachError} />}
             {view === "overview" && <OperationsOverview summary={summary} onNavigate={navigate} onContact={openContact} onFollowUp={setSelectedFollowUp} outreach={outreach} outreachReady={outreachReady} />}
             {view === "institutional" && <>
@@ -503,7 +506,7 @@ export default function AdminDashboard() {
   );
 }
 
-type WorkspaceView = "waitlist" | "followups" | "reports" | "overview" | "institutional" | "applications";
+type WorkspaceView = "waitlist" | "followups" | "reports" | "overview" | "institutional" | "applications" | "writer";
 type OutreachState = { leadId: string; status: string; owner?: string; nextFollowUpDate?: string; [key: string]: unknown };
 type QueueFilter = "due" | "overdue" | "scheduled" | "unassigned" | "all";
 const QUEUE_FILTERS: Array<{ id: QueueFilter; label: string }> = [{ id: "due", label: "Due today" }, { id: "overdue", label: "Overdue" }, { id: "scheduled", label: "Scheduled" }, { id: "unassigned", label: "Unassigned" }, { id: "all", label: "All open" }];
@@ -523,7 +526,8 @@ const WORKSPACE_VIEWS: Array<{ id: WorkspaceView; label: string; icon: ReactNode
   { id: "overview", label: "Overview", icon: <Activity size={17} /> },
   { id: "institutional", label: "Institutional reporting", icon: <Building2 size={17} /> },
   { id: "applications", label: "Main application", icon: <BriefcaseBusiness size={17} /> },
-  { id: "reports", label: "Reports", icon: <BarChart3 size={17} /> }
+  { id: "reports", label: "Reports", icon: <BarChart3 size={17} /> },
+  { id: "writer", label: "Writer codes", icon: <KeyRound size={17} /> }
 ];
 const WORKSPACE_HEADINGS: Record<WorkspaceView, { title: string; description: string }> = {
   waitlist: { title: "Waitlist contacts", description: "Everything you need for a thoughtful follow-up, in one place." },
@@ -531,7 +535,8 @@ const WORKSPACE_HEADINGS: Record<WorkspaceView, { title: string; description: st
   overview: { title: "Overview", description: "Platform health, advisor actions, recent activity, and the signals behind your next decision." },
   institutional: { title: "Institutional reporting", description: "Student and program profiles, reporting coverage, and respondent-supplied career outcomes." },
   applications: { title: "Main application", description: "Every saved analysis, workforce readiness, skill gaps, opportunities, and product engagement." },
-  reports: { title: "Reports", description: "Clear summaries of signups, career progress, and application activity." }
+  reports: { title: "Reports", description: "Clear summaries of signups, career progress, and application activity." },
+  writer: { title: "Resume writer codes", description: "Make a code for someone, see each time it is used, and turn it off." }
 };
 function readWorkspaceView(): WorkspaceView {
   const requested = new URLSearchParams(window.location.search).get("view");

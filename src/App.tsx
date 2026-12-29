@@ -338,7 +338,7 @@ function ResumeApp() {
         )}
         {screen === "results" && analysisWarning && <p role="alert" className="error-message">{analysisWarning}</p>}
         {screen === "results" && analysis && reportId === loadedReportId && (
-          <ResultsScreen analysis={analysis} jobHandoff={reportJob} hasOpportunity={Boolean(reportOpportunityId)} onOpenTracker={() => setScreen("applications", {opportunityId: reportOpportunityId})} />
+          <ResultsScreen analysis={analysis} jobHandoff={reportJob} reportId={reportId} hasOpportunity={Boolean(reportOpportunityId)} onOpenTracker={() => setScreen("applications", {opportunityId: reportOpportunityId})} />
         )}
         {screen === "applications" && (
           <ApplicationTracker
