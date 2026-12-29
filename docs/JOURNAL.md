@@ -66,6 +66,11 @@ write the person's answers back into the resume.
   structured JSON output). Otherwise it uses Workers AI's free allowance
   (`@cf/meta/llama-3.3-70b-instruct-fp8-fast` in JSON mode).
   `WRITER_AI_PROVIDER` and `WRITER_AI_MODEL` override the choice.
+- **Production database:** migration 0022 was applied to the production D1
+  database at 12:53 ET from the Cloudflare D1 console. A Time Travel bookmark
+  was recorded first: `000002d9-00000000-00005150-244da5e26bdead9ab107aec056d28220`.
+  Both tables and all four indexes were confirmed, and no existing table
+  changed.
 - **Other changes:**
   - `readAiConfig` moved to `functions/lib/ai-config.js`, shared by the review
     and the writer.
@@ -113,8 +118,6 @@ the beta.
 
 ### Risks And Open Questions
 
-- Migration 0022 must be applied to production D1 before the writer works
-  there.
 - The free Workers AI model writes less well than Claude. Cloudflare says its
   JSON mode can fail; when it does, the person's use is given back.
 - The Claude structured-output request matches Anthropic's documented format
@@ -126,8 +129,8 @@ the beta.
 
 ### Next Steps
 
-- Apply 0022 to production D1, deploy, make a code for the owner's account, and
-  write a test resume from a saved review.
+- After the deploy, make a code for the owner's account and write a test
+  resume from a saved review.
 - Decide between free Workers AI and Claude for the writer. To use Claude, add
   `ANTHROPIC_API_KEY` as a production secret.
 
