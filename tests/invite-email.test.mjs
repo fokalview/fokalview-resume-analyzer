@@ -83,6 +83,16 @@ test('joining the waitlist emails a thank-you and, when set, a notice to the own
   } finally { sql.close(); }
 });
 
+test('the signup notice goes to every address listed in OWNER_NOTIFY_EMAIL', async () => {
+  const { sql, env } = setup({ OWNER_NOTIFY_EMAIL: ' owner@example.test, Second@Example.org;OWNER@example.test ,' });
+  try {
+    await joinWaitlist(env);
+    assert.equal(emails.length, 2);
+    const notice = emails.find((email) => /New waitlist signup/.test(email.body.subject));
+    assert.deepEqual(notice.body.to, ['owner@example.test', 'Second@Example.org']);
+  } finally { sql.close(); }
+});
+
 test('a failed or unconfigured email never blocks the waitlist signup', async () => {
   const failing = setup();
   try { resendStatus = 500; await joinWaitlist(failing.env); assert.equal(emails.length, 1); } finally { failing.sql.close(); }

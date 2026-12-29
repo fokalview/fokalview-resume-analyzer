@@ -40,7 +40,7 @@ APPLICATION_SYNC_SALT = encrypted stable identity salt
 RESEND_API_KEY = Resend API key with sending access, encrypted as a secret
 EMAIL_FROM = SagittaIQ <hello@sagittaiq.com> (an address on your verified Resend domain)
 EMAIL_REPLY_TO = optional inbox that receives replies to SagittaIQ emails
-OWNER_NOTIFY_EMAIL = optional address that gets a notice for each new waitlist signup
+OWNER_NOTIFY_EMAIL = optional address, or several separated by commas, that get a notice for each new waitlist signup
 ```
 
 For the API keys and access codes, choose the encrypted/secret option. Do not add them as normal plaintext variables.
@@ -107,7 +107,7 @@ Resend, which sends the emails:
 2. Add the DNS records Resend lists to the `sagittaiq.com` zone in Cloudflare DNS, then verify the domain in Resend.
 3. Create an API key with sending access. Save it in Pages as the encrypted secret `RESEND_API_KEY`. Never commit it or paste it into chats or issues.
 4. Set `EMAIL_FROM` to an address on that domain, for example `SagittaIQ <hello@sagittaiq.com>`. The address needs no mailbox, but it must be on the domain you verified, so a Gmail address won't send. If you verified a subdomain, use that exact subdomain.
-5. Set `EMAIL_REPLY_TO` and `OWNER_NOTIFY_EMAIL` to the inbox you read (a Gmail address is fine), then redeploy. This project's settings come from `wrangler.toml`, so the dashboard only accepts Secrets: save these three as Secrets. The code reads them the same way.
+5. Set `EMAIL_REPLY_TO` and `OWNER_NOTIFY_EMAIL` to the inbox you read (a Gmail address is fine), then redeploy. `OWNER_NOTIFY_EMAIL` can list several addresses separated by commas, such as `sagittaiq@gmail.com, mikal@fokalview.com`; each gets the notice. This project's settings come from `wrangler.toml`, so the dashboard only accepts Secrets: save these three as Secrets. The code reads them the same way.
 6. Optional: Cloudflare Email Routing (free) can forward `hello@sagittaiq.com` to that inbox, for people who write to the address directly.
 
 At the time of writing (December 2026), Resend's free plan allows 100 emails a day and 3,000 a month.

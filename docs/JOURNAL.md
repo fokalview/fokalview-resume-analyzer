@@ -6,6 +6,46 @@ what was learned, and what still needs attention.
 
 <!-- NEW_ENTRIES_BELOW -->
 
+## 2026-12-29 06:25 ET - Send signup notices to more than one address
+
+### Objective
+
+Send the new-signup notice to both sagittaiq@gmail.com and mikal@fokalview.com.
+
+### Completed
+
+- `OWNER_NOTIFY_EMAIL` accepts several addresses separated by commas or
+  semicolons. Each gets the notice; repeats and blank entries are dropped.
+- `sendEmail` accepts a list of recipients (Resend allows up to 50).
+
+### Why
+
+A single setting with a comma list keeps the owner notice configurable from
+the dashboard without a new variable per inbox. Before this change, a comma list
+was sent to Resend as one invalid address.
+
+### Verification
+
+- `npm run test:coverage`: 148 tests pass, including a new test that the notice
+  goes to every listed address once.
+- `npm run build` and `npm run pages:check` pass.
+
+### Risks And Open Questions
+
+- The setting only takes effect on the next deployment after it changes.
+
+### Next Steps
+
+- Set `OWNER_NOTIFY_EMAIL` to `sagittaiq@gmail.com, mikal@fokalview.com` in
+  production, deploy, and confirm both inboxes get the next signup notice.
+
+### References
+
+- Commit: pending review
+- Migration: none
+- Relevant files: `functions/lib/email.js`, `functions/api/waitlist.js`,
+  `tests/invite-email.test.mjs`
+
 ## 2026-12-14 23:45 ET - Invite waitlist contacts, send automatic emails, steady sign-in
 
 ### Objective
