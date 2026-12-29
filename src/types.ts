@@ -141,10 +141,14 @@ export type ResumeAnswer = {
   answer: string;
 };
 
+// Writer code levels: writer = Writer AI (free Workers AI), pro = Claude Haiku, premium = Claude Sonnet.
+export type WriterTier = "writer" | "pro" | "premium";
+
 export type ResumeWriterResult = {
   draft: ResumeDraft;
   review: ResumeReviewNote[];
   draftId: string; // send back with answers to update this draft without using the code
+  tier: WriterTier; // the level of the code that wrote this draft
   revisionsLeft: number;
   usesLeft: number;
   usesAllowed: number;

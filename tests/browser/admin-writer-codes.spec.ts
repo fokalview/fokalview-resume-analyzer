@@ -8,7 +8,7 @@ function codesLink(page: Page) {
   return page.getByRole('navigation', { name: 'Admin workspace sections', exact: true }).getByRole('link', { name: 'Writer codes' });
 }
 
-test('the admin makes a writer code for an email, sees it once, and can turn it off', async ({ page, baseURL }) => {
+test('the admin makes a Premium code for an email, sees it once, and can turn it off', async ({ page, baseURL }) => {
   requireLocal(baseURL);
   expect(adminCode, 'Set SAGITTAIQ_TEST_ADMIN_CODE to the local ADMIN_ACCESS_CODE.').toBeTruthy();
   await unlockWorkspace(page);
@@ -20,13 +20,17 @@ test('the admin makes a writer code for an email, sees it once, and can turn it 
   await page.getByLabel('Email (optional)').fill(`synthetic.writer.${Date.now().toString(36)}@example.test`);
   await page.getByLabel('Uses allowed').fill('2');
   await page.getByLabel('Note (optional)').fill(note);
+  await page.getByRole('radio', { name: /Premium/ }).check();
+  // The local test server has no Claude key, so the page says Premium can't write yet.
+  await expect(page.getByText('Pro and Premium codes need the Claude API key')).toBeVisible();
   await page.getByRole('button', { name: 'Create code' }).click();
 
   const shown = page.getByLabel('New writer code');
-  await expect(shown).toHaveValue(/^SIQ-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/);
+  await expect(shown).toHaveValue(/^PREMIUM-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/);
   const code = await shown.inputValue();
   const card = page.getByRole('article', { name: `Code ending ${code.slice(-4)}` });
   await expect(card).toContainText(note);
+  await expect(card).toContainText('Premium');
   await expect(card).toContainText('sy•••@example.test');
   await expect(card).toContainText('0 of 2 used');
   await expect(card).toContainText('Active');
@@ -44,12 +48,14 @@ test('the admin makes a writer code for an email, sees it once, and can turn it 
   await expect(card.getByRole('button', { name: 'Turn off' })).toHaveCount(0);
 });
 
-test('a code without an email says it goes to the first account that uses it', async ({ page, baseURL }) => {
+test('a code made with the defaults is a Writer AI code for the first account that uses it', async ({ page, baseURL }) => {
   requireLocal(baseURL);
   await unlockWorkspace(page, '/admin?view=writer');
   await page.getByRole('button', { name: 'Create code' }).click();
   const code = await page.getByLabel('New writer code').inputValue();
+  expect(code).toMatch(/^WRITER-/);
   const card = page.getByRole('article', { name: `Code ending ${code.slice(-4)}` });
+  await expect(card).toContainText('Writer AI');
   await expect(card).toContainText('First account to use it');
   await expect(card).toContainText('0 of 3 used');
 });

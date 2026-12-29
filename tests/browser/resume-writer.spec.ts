@@ -18,6 +18,7 @@ const result = {
   },
   review: [{ kind: 'number', text: '40%' }, { kind: 'keyword', text: 'Kubernetes' }],
   draftId: 'wevt_draft1',
+  tier: 'pro',
   revisionsLeft: 3,
   usesLeft: 2,
   usesAllowed: 3,
@@ -41,14 +42,14 @@ test('a writer code turns the saved review into a resume preview and a Word file
   const sent: unknown[] = [];
   await page.route('**/api/resume-writer', async (route) => { sent.push(route.request().postDataJSON()); await route.fulfill({ json: result }); });
   await openWriter(page);
-  await page.getByLabel('Writer code').fill('SIQ-ABCD-EFGH-JKMN');
+  await page.getByLabel('Writer code').fill('PRO-ABCD-EFGH-JKMN');
   await page.getByRole('button', { name: 'Write my resume' }).click();
 
   const preview = page.getByRole('region', { name: 'Resume preview' });
   await expect(preview).toContainText('Jordan Lee');
   await expect(preview).toContainText('Built Python services that handled 40% more traffic');
-  expect(sent).toEqual([{ code: 'SIQ-ABCD-EFGH-JKMN', reportId: 'report1' }]);
-  await expect(page.getByText('2 of 3 uses left on this code.')).toBeVisible();
+  expect(sent).toEqual([{ code: 'PRO-ABCD-EFGH-JKMN', reportId: 'report1' }]);
+  await expect(page.getByText('Written with Pro. 2 of 3 uses left on this code.')).toBeVisible();
   const checks = page.getByRole('region', { name: 'Check these before you send it' });
   await expect(checks).toContainText('40%');
   await expect(checks).toContainText('Kubernetes');
@@ -73,7 +74,7 @@ test('switching templates changes the preview and the file without using the cod
   let requests = 0;
   await page.route('**/api/resume-writer', async (route) => { requests += 1; await route.fulfill({ json: result }); });
   await openWriter(page);
-  await page.getByLabel('Writer code').fill('SIQ-ABCD-EFGH-JKMN');
+  await page.getByLabel('Writer code').fill('PRO-ABCD-EFGH-JKMN');
   await page.getByRole('button', { name: 'Write my resume' }).click();
   const preview = page.getByRole('region', { name: 'Resume preview' });
   await expect(preview).toHaveAttribute('data-template', 'classic');
@@ -89,11 +90,11 @@ test('a code that does not work explains why and shows no preview', async ({ pag
   await signedIn(page);
   await page.route('**/api/resume-writer', (route) => route.fulfill({ status: 403, json: { error: "That code doesn't work. Check it and try again.", code: 'WRITER_CODE_INVALID' } }));
   await openWriter(page);
-  await page.getByLabel('Writer code').fill('SIQ-AAAA-AAAA-AAAA');
+  await page.getByLabel('Writer code').fill('PRO-AAAA-AAAA-AAAA');
   await page.getByRole('button', { name: 'Write my resume' }).click();
   await expect(page.getByText("That code doesn't work. Check it and try again.")).toBeVisible();
   await expect(page.getByRole('region', { name: 'Resume preview' })).toHaveCount(0);
-  await expect(page.getByLabel('Writer code')).toHaveValue('SIQ-AAAA-AAAA-AAAA');
+  await expect(page.getByLabel('Writer code')).toHaveValue('PRO-AAAA-AAAA-AAAA');
 });
 
 for (const width of [320, 390]) test(`the writer and its preview fit a ${width}px screen`, async ({ page }) => {
@@ -101,7 +102,7 @@ for (const width of [320, 390]) test(`the writer and its preview fit a ${width}p
   await page.setViewportSize({ width, height: 900 });
   await page.route('**/api/resume-writer', (route) => route.fulfill({ json: result }));
   await openWriter(page);
-  await page.getByLabel('Writer code').fill('SIQ-ABCD-EFGH-JKMN');
+  await page.getByLabel('Writer code').fill('PRO-ABCD-EFGH-JKMN');
   await page.getByRole('button', { name: 'Write my resume' }).click();
   await expect(page.getByRole('region', { name: 'Resume preview' })).toBeVisible();
   const overflow = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, offenders: [...document.querySelectorAll('.workspace *')].filter((element) => element.getBoundingClientRect().right > innerWidth + 1).slice(0, 8).map((element) => element.className) }));
@@ -113,7 +114,7 @@ test('after writing, the download button lands in view below the sticky report t
   await page.setViewportSize({ width: 390, height: 800 });
   await page.route('**/api/resume-writer', (route) => route.fulfill({ json: result }));
   await openWriter(page);
-  await page.getByLabel('Writer code').fill('SIQ-ABCD-EFGH-JKMN');
+  await page.getByLabel('Writer code').fill('PRO-ABCD-EFGH-JKMN');
   await page.getByRole('button', { name: 'Write my resume' }).click();
   const button = page.getByRole('button', { name: 'Download Word file' });
   await expect(button).toBeAttached();
@@ -139,11 +140,11 @@ test('questions from the review can be answered before writing, and only answere
   await expect(questions).toContainText('Describe a real incident reduction or improvement you contributed to.');
   await expect(questions).toContainText('The job asks for Kubernetes.');
   await questions.getByLabel(/Kubernetes/).fill('Ran our staging cluster on Kubernetes for 2 years');
-  await page.getByLabel('Writer code').fill('SIQ-ABCD-EFGH-JKMN');
+  await page.getByLabel('Writer code').fill('PRO-ABCD-EFGH-JKMN');
   await page.getByRole('button', { name: 'Write my resume' }).click();
   await expect(page.getByRole('region', { name: 'Resume preview' })).toBeVisible();
   expect(sent).toEqual([{
-    code: 'SIQ-ABCD-EFGH-JKMN',
+    code: 'PRO-ABCD-EFGH-JKMN',
     reportId: 'report1',
     answers: [{ item: 'Kubernetes', question: 'The job asks for Kubernetes. Have you used it? Where, and what did you do with it?', answer: 'Ran our staging cluster on Kubernetes for 2 years' }]
   }]);
@@ -164,7 +165,7 @@ test("answering the writer's questions adds the answers to the resume without us
     await route.fulfill({ json: body.draftId ? updated : result });
   });
   await openWriter(page);
-  await page.getByLabel('Writer code').fill('SIQ-ABCD-EFGH-JKMN');
+  await page.getByLabel('Writer code').fill('PRO-ABCD-EFGH-JKMN');
   await page.getByRole('button', { name: 'Write my resume' }).click();
 
   const questions = page.getByRole('region', { name: "Fill in what's missing" });

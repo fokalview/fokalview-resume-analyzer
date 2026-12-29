@@ -1,7 +1,8 @@
-import { generateWriterCode, hashWriterCode, hashWriterEmail, maskEmail, normalizeEmail, normalizeWriterCode } from "../../lib/writer-codes.js";
+import { WRITER_TIERS, generateWriterCode, hashWriterCode, hashWriterEmail, maskEmail, normalizeEmail, normalizeWriterCode } from "../../lib/writer-codes.js";
 import { changedRows, codeStatus, json, writerTablesReady } from "../../lib/writer-store.js";
 
 // Admin: make resume writer codes, list them with their recent activity, and turn them off.
+// Each code has a level: writer (free Workers AI), pro (Claude Haiku) or premium (Claude Sonnet).
 // A new code is returned once, in the POST response. Only its hash is stored.
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -29,6 +30,7 @@ async function ready(request, env) {
 function present(row, events = []) {
   return {
     id: row.id,
+    tier: row.tier || "writer",
     codeHint: row.code_hint,
     emailHint: row.email_hint || "",
     attachedTo: row.email_hash ? "email" : "first-use",
@@ -61,7 +63,8 @@ export async function onRequestGet({ request, env }) {
     if (!byCode.has(event.codeId)) byCode.set(event.codeId, []);
     byCode.get(event.codeId).push({ outcome: event.outcome, createdAt: event.createdAt });
   }
-  return json({ codes: codes.map((row) => present(row, byCode.get(row.id) || [])) });
+  // Pro and Premium codes need the Claude key; the admin page warns when it is missing.
+  return json({ codes: codes.map((row) => present(row, byCode.get(row.id) || [])), claudeReady: Boolean(env.ANTHROPIC_API_KEY) });
 }
 
 export async function onRequestPost({ request, env }) {
@@ -79,10 +82,13 @@ export async function onRequestPost({ request, env }) {
   if (body.note != null && typeof body.note !== "string") return json({ error: "The note must be text." }, 400);
   const note = (body.note || "").trim();
   if (note.length > 120) return json({ error: "Keep the note to 120 characters or fewer." }, 400);
+  const tier = body.tier ?? "writer";
+  if (!WRITER_TIERS.includes(tier)) return json({ error: "Choose a level: Writer AI, Pro or Premium." }, 400);
 
   const now = new Date();
   const row = {
     id: `wcode_${crypto.randomUUID()}`,
+    tier,
     code_hint: "",
     email_hash: email ? await hashWriterEmail(email) : null,
     email_hint: email ? maskEmail(email) : "",
@@ -97,15 +103,15 @@ export async function onRequestPost({ request, env }) {
   };
   // A repeated code is astronomically unlikely; the unique hash index catches it anyway.
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const code = generateWriterCode();
+    const code = generateWriterCode(tier);
     const codeHash = await hashWriterCode(normalizeWriterCode(code));
     row.code_hint = code.slice(-4);
     try {
       await env.DB.prepare(
-        `INSERT INTO resume_writer_codes (id, code_hash, code_hint, email_hash, email_hint, user_id, max_uses, uses, note, created_at, expires_at)
-         VALUES (?, ?, ?, ?, ?, NULL, ?, 0, ?, ?, ?)`
+        `INSERT INTO resume_writer_codes (id, tier, code_hash, code_hint, email_hash, email_hint, user_id, max_uses, uses, note, created_at, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?, NULL, ?, 0, ?, ?, ?)`
       )
-        .bind(row.id, codeHash, row.code_hint, row.email_hash, row.email_hint, row.max_uses, row.note, row.created_at, row.expires_at)
+        .bind(row.id, row.tier, codeHash, row.code_hint, row.email_hash, row.email_hint, row.max_uses, row.note, row.created_at, row.expires_at)
         .run();
       return json({ code, record: present(row) }, 201);
     } catch (error) {

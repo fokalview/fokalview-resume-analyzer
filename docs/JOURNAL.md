@@ -6,6 +6,78 @@ what was learned, and what still needs attention.
 
 <!-- NEW_ENTRIES_BELOW -->
 
+## 2026-12-29 14:13 ET - Three writing levels for writer codes
+
+### Objective
+
+Give the resume writer three levels, each unlocked by its own kind of code:
+Writer AI, Pro (Claude Haiku) and Premium (Claude Sonnet). Codes stay random, but
+each one starts with its level.
+
+### What Changed
+
+- **Levels:** each writer code has a level, stored in a new `tier` column
+  (migration 0023, additive, default `writer`).
+  - Writer AI: free Cloudflare Workers AI
+    (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`).
+  - Pro: Claude Haiku (`claude-haiku-5-5`).
+  - Premium: Claude Sonnet (`claude-sonnet-5-5`).
+  - `WRITER_MODEL_WRITER`, `WRITER_MODEL_PRO` and `WRITER_MODEL_PREMIUM` change
+    one level's model. `WRITER_AI_PROVIDER` and `WRITER_AI_MODEL` are no longer
+    read. The writer's OpenAI request paths were removed because no level uses
+    them.
+- **Codes:** `WRITER-`, `PRO-` or `PREMIUM-` plus 12 random characters. The
+  prefix is only a label; the stored level decides which AI writes. Codes from
+  the first version (`SIQ-`) still work, as Writer AI codes. People can type a
+  code with or without its prefix.
+- **No silent downgrade:** without the Claude key, a Pro or Premium code is
+  refused with `WRITER_LEVEL_UNAVAILABLE` and isn't used up. It never falls back
+  to the free model. Updating a draft uses the level of the code that wrote it.
+- **Admin:** **Writer codes** has a level picker and shows each code's level and
+  AI. It warns when Pro and Premium can't run because `ANTHROPIC_API_KEY` is
+  missing (`claudeReady` in the list response).
+- **Writer page:** the result says which level wrote it, and the code hint
+  explains the prefixes.
+- **Radio buttons:** the template and level pickers now undo the global 48px,
+  full-width input size, so each radio button lines up with its label.
+
+### Why
+
+Levels let the owner hand out free codes widely and keep the paid Claude models
+for people who need the strongest writing, with the cost of each code bounded by
+its uses. Refusing instead of downgrading keeps the promise a Premium code makes.
+
+### Verification
+
+- `npm run test:coverage`: 188 tests pass, with 93.0% line coverage. New tests
+  cover:
+  - the code format for each level, and typed codes with or without a prefix,
+    including old `SIQ-` codes
+  - the right model for each level, for first drafts and for updates
+  - model overrides per level
+  - Pro and Premium refused without the key, with no use counted
+  - level validation in the admin endpoint, and the `claudeReady` flag
+  - a code stored before migration 0023 becoming a Writer AI code
+- Mutation checks confirmed that the tests catch:
+  - the level ignored when writing or when updating
+  - Pro writing with Sonnet
+  - Pro falling back to the free model
+  - Premium codes labeled `PRO-`
+  - Claude always reported as ready
+  - an unknown level accepted
+- `npx playwright test`: 130 browser tests pass, including the admin making a
+  Premium code and the writer page naming the level.
+- `npm run build`, `npm run pages:check` and `npm run extension:package` pass.
+
+### Risks And Open Questions
+
+- Migration 0023 must run on the production database before this code deploys.
+  Until then, the new code says the writer isn't set up. The code that is live
+  now keeps working after the migration, because it names its columns.
+- Pro and Premium haven't run against the live Claude API yet. Check one real
+  draft of each after release.
+- Writer AI shares the free daily Workers AI allowance with the review.
+
 ## 2026-12-29 11:44 ET - Resume writer with writer codes and Word download
 
 ### Objective

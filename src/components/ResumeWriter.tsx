@@ -3,6 +3,7 @@ import { Download, FileText, LoaderCircle, MessageSquarePlus } from "lucide-reac
 import { InlineNotice } from "./ExperienceUI";
 import { ResumePreview } from "./ResumePreview";
 import { RESUME_TEMPLATES, resumeTemplate, type ResumeTemplateId } from "../lib/resumeTemplates";
+import { writerLevel } from "../lib/writerLevels";
 import { writeResume } from "../services/api";
 import type { ResumeAnalysis, ResumeAnswer, ResumeReviewNote, ResumeWriterResult } from "../types";
 import "../resume-writer.css";
@@ -167,9 +168,9 @@ export function ResumeWriter({ reportId, analysis }: { reportId: string; analysi
             autoCapitalize="characters"
             spellCheck={false}
             maxLength={40}
-            placeholder="SIQ-XXXX-XXXX-XXXX"
+            placeholder="PRO-XXXX-XXXX-XXXX"
           />
-          <small id={`${id}-code-hint`}>Each code covers a set number of rewrites. Adding answers, switching templates and downloading are free.</small>
+          <small id={`${id}-code-hint`}>Codes start with their level: WRITER, PRO or PREMIUM. Each code covers a set number of rewrites. Adding answers, switching templates and downloading are free.</small>
         </div>
 
         <fieldset className="resume-template-options">
@@ -203,7 +204,7 @@ export function ResumeWriter({ reportId, analysis }: { reportId: string; analysi
           <div className="resume-writer-page">
             <div className="resume-writer-toolbar">
               <p role="status">
-                {result.usesLeft > 0 ? `${result.usesLeft} of ${result.usesAllowed} uses left on this code.` : "This code has no uses left."}
+                Written with {writerLevel(result.tier).label}. {result.usesLeft > 0 ? `${result.usesLeft} of ${result.usesAllowed} uses left on this code.` : "This code has no uses left."}
               </p>
               <button type="button" className="secondary-action" onClick={download} disabled={downloading}>
                 <Download size={17} aria-hidden="true" /> {downloading ? "Making the file…" : "Download Word file"}

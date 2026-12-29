@@ -24,7 +24,7 @@ memory for SagittaIQ and should be updated alongside meaningful product changes.
 - Optional Cloudflare D1 sync for saved job/application context
 - Cloudflare D1 storage for structured resume workforce profiles and retained resume text under the beta usage terms
 - Admin-only `/admin` dashboard protected by a second-level access code
-- Resume writer: rewrites a resume from a saved review, unlocked by admin-issued writer codes, with three ATS-friendly Word templates and a check that flags anything not in the original resume
+- Resume writer: rewrites a resume from a saved review, unlocked by admin-issued writer codes at three levels (Writer AI, Pro and Premium), with three ATS-friendly Word templates and a check that flags anything not in the original resume
 - Verified WorkOS identity for candidate data across devices
 - Invite-only beta welcome screen backed by server-side access-code enforcement
 - Beta terms and privacy notice with de-identified analytics disclosure
@@ -115,9 +115,9 @@ evaluation itself through Workers AI, set:
 ARTIFICIAL_INTELLIGENCE_PROVIDER=cloudflare-workers-ai
 ```
 
-The resume writer chooses its AI separately. It uses Claude when `ANTHROPIC_API_KEY` is set, otherwise free
-Workers AI. `WRITER_AI_PROVIDER` and `WRITER_AI_MODEL` override that choice. See the Resume Writer section of
-[DEPLOY_CLOUDFLARE.md](DEPLOY_CLOUDFLARE.md).
+The resume writer chooses its AI separately, by the level of each writer code: Writer AI uses free Workers AI,
+Pro uses Claude Haiku and Premium uses Claude Sonnet. Pro and Premium need `ANTHROPIC_API_KEY`. See the Resume
+Writer section of [DEPLOY_CLOUDFLARE.md](DEPLOY_CLOUDFLARE.md).
 
 ## Docker
 

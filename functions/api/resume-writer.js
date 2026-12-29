@@ -3,12 +3,13 @@ import { tableColumns } from "./ids.js";
 import { verifiedSession } from "../lib/workos.js";
 import { hashWriterCode, hashWriterEmail, normalizeWriterCode } from "../lib/writer-codes.js";
 import { changedRows, codeStatus, json, logWriterEvent, writerTablesReady } from "../lib/writer-store.js";
-import { cleanAnswers, readWriterAiConfig, reviewDraft, sourceWithAnswers, writeResumeDraft, writerAiReady } from "../lib/resume-writer.js";
+import { WRITER_LEVELS, cleanAnswers, reviewDraft, sourceWithAnswers, writeResumeDraft, writerAiConfig, writerAiReady } from "../lib/resume-writer.js";
 
 // Writes an updated resume from one of the signed-in person's saved reviews.
 //
-// Write:  { code, reportId, answers? }  Needs a writer code. A use is counted only when a
-//         draft is written; failures give it back. Returns a draftId.
+// Write:  { code, reportId, answers? }  Needs a writer code. The code's level picks the AI
+//         (Writer AI, Pro or Premium). A use is counted only when a draft is written;
+//         failures give it back. Returns a draftId.
 // Update: { reportId, draftId, answers } Rewrites that draft with the person's answers to
 //         missing-information questions. No code use; up to 3 updates within a day.
 //
@@ -79,8 +80,8 @@ async function write(request, env, userId, reportId, typedCode, answers) {
   const report = await loadReport(env, userId, reportId);
   const missing = missingReportResponse(report);
   if (missing) return missing;
-  const config = readWriterAiConfig(env);
-  if (!writerAiReady(config)) return offline();
+  const config = writerAiConfig(env, code.tier);
+  if (!writerAiReady(config)) return unavailable(code.tier);
 
   // Count the use before writing, in one conditional update, so two requests can never
   // both take the last use. A code with no email is claimed by its first account here.
@@ -102,13 +103,13 @@ async function write(request, env, userId, reportId, typedCode, answers) {
     return json({ error: "The writer couldn't finish this time. Your code wasn't used, so you can try again.", code: "WRITER_FAILED" }, 502);
   }
   const draftId = await logWriterEvent(env.DB, { codeId: code.id, userId, reportId, outcome: "written" });
-  return finish(env, code.id, { draft, report, answers, draftId, updatesLeft: UPDATE_LIMIT });
+  return finish(env, code.id, { draft, report, answers, draftId, tier: code.tier, updatesLeft: UPDATE_LIMIT });
 }
 
 async function update(env, userId, reportId, draftId, answers) {
   if (!answers.length) return json({ error: "Answer at least one question, then try again.", code: "WRITER_ANSWERS_MISSING" }, 400);
   const parent = await env.DB.prepare(
-    `SELECT e.id, e.code_id AS codeId, e.created_at AS createdAt, c.revoked_at, c.expires_at, c.uses, c.max_uses
+    `SELECT e.id, e.code_id AS codeId, e.created_at AS createdAt, c.tier, c.revoked_at, c.expires_at, c.uses, c.max_uses
      FROM resume_writer_events e JOIN resume_writer_codes c ON c.id = e.code_id
      WHERE e.id = ? AND e.user_id = ? AND e.report_id = ? AND e.outcome = 'written'`
   ).bind(draftId, userId, reportId).first();
@@ -123,8 +124,8 @@ async function update(env, userId, reportId, draftId, answers) {
   const report = await loadReport(env, userId, reportId);
   const missing = missingReportResponse(report);
   if (missing) return missing;
-  const config = readWriterAiConfig(env);
-  if (!writerAiReady(config)) return offline();
+  const config = writerAiConfig(env, parent.tier);
+  if (!writerAiReady(config)) return unavailable(parent.tier);
 
   // Reserve the update in one statement so parallel requests can't go past the limit.
   const updateId = `wevt_${crypto.randomUUID()}`;
@@ -145,16 +146,17 @@ async function update(env, userId, reportId, draftId, answers) {
     return json({ error: "The update didn't finish. Nothing was used, so you can try again.", code: "WRITER_FAILED" }, 502);
   }
   const done = await env.DB.prepare("SELECT COUNT(*) AS n FROM resume_writer_events WHERE parent_id = ? AND outcome = 'revised'").bind(draftId).first();
-  return finish(env, parent.codeId, { draft, report, answers, draftId, updatesLeft: Math.max(0, UPDATE_LIMIT - Number(done?.n || 0)) });
+  return finish(env, parent.codeId, { draft, report, answers, draftId, tier: parent.tier, updatesLeft: Math.max(0, UPDATE_LIMIT - Number(done?.n || 0)) });
 }
 
-async function finish(env, codeId, { draft, report, answers, draftId, updatesLeft }) {
+async function finish(env, codeId, { draft, report, answers, draftId, tier, updatesLeft }) {
   const review = reviewDraft(draft, sourceWithAnswers(report.resumeText, answers), { missingKeywords: report.analysis?.keywordAnalysis?.missing });
   const code = await env.DB.prepare("SELECT uses, max_uses, expires_at FROM resume_writer_codes WHERE id = ?").bind(codeId).first();
   return json({
     draft,
     review,
     draftId,
+    tier,
     revisionsLeft: updatesLeft,
     usesLeft: Math.max(0, Number(code.max_uses) - Number(code.uses)),
     usesAllowed: Number(code.max_uses),
@@ -176,7 +178,11 @@ function missingReportResponse(report) {
   return null;
 }
 
-function offline() {
+// Writer AI needs the Workers AI binding; Pro and Premium need the Claude key.
+function unavailable(tier) {
+  if (tier === "pro" || tier === "premium") {
+    return json({ error: `${WRITER_LEVELS[tier].label} writing isn't available right now. Your code wasn't used.`, code: "WRITER_LEVEL_UNAVAILABLE" }, 503);
+  }
   return json({ error: "The writer is offline right now. Your code wasn't used.", code: "WRITER_UNAVAILABLE" }, 503);
 }
 
