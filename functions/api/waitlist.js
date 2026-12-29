@@ -1,6 +1,6 @@
 import { nextPlatformId, tableColumns } from "./ids.js";
 import { validateFormPayload } from "../lib/form-payload.js";
-import { appOrigin, emailConfigured, sendEmail } from "../lib/email.js";
+import { appOrigin, emailConfigured, emailList, sendEmail } from "../lib/email.js";
 import { ownerSignupNoticeEmail, waitlistThankYouEmail } from "../lib/email-templates.js";
 
 const PERSONAL_DOMAINS = new Set([
@@ -87,9 +87,10 @@ async function sendSignupEmails(env, record) {
       idempotencyKey: `waitlist-thanks/${record.id}`
     }));
   }
-  if (env.OWNER_NOTIFY_EMAIL) {
+  const owners = emailList(env.OWNER_NOTIFY_EMAIL);
+  if (owners.length) {
     sends.push(sendEmail(env, {
-      to: env.OWNER_NOTIFY_EMAIL,
+      to: owners,
       ...ownerSignupNoticeEmail({ signup: record, origin }),
       idempotencyKey: `waitlist-owner/${record.id}`
     }));

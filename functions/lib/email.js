@@ -8,9 +8,24 @@ export function emailConfigured(env) {
   return Boolean(env?.RESEND_API_KEY && env?.EMAIL_FROM);
 }
 
+// A setting such as OWNER_NOTIFY_EMAIL may list several addresses separated by commas
+// or semicolons. Repeats are dropped, and Resend takes at most 50 recipients per email.
+export function emailList(value) {
+  const seen = new Set();
+  const list = [];
+  for (const part of String(value || "").split(/[,;]/)) {
+    const address = part.trim();
+    if (!address.includes("@") || seen.has(address.toLowerCase())) continue;
+    seen.add(address.toLowerCase());
+    list.push(address);
+  }
+  return list.slice(0, 50);
+}
+
 export async function sendEmail(env, { to, subject, html, text, idempotencyKey }) {
   if (!emailConfigured(env)) return { status: "skipped", reason: "not_configured" };
-  if (!to) return { status: "skipped", reason: "no_recipient" };
+  const recipients = (Array.isArray(to) ? to : [to]).filter(Boolean);
+  if (!recipients.length) return { status: "skipped", reason: "no_recipient" };
 
   const headers = {
     Authorization: `Bearer ${env.RESEND_API_KEY}`,
@@ -19,7 +34,7 @@ export async function sendEmail(env, { to, subject, html, text, idempotencyKey }
   // Resend sends an email only once per key within 24 hours, so retries never double-send.
   if (idempotencyKey) headers["Idempotency-Key"] = String(idempotencyKey).slice(0, 256);
 
-  const payload = { from: env.EMAIL_FROM, to: [to], subject, html, text };
+  const payload = { from: env.EMAIL_FROM, to: recipients, subject, html, text };
   if (env.EMAIL_REPLY_TO) payload.reply_to = env.EMAIL_REPLY_TO;
 
   try {
