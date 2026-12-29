@@ -135,6 +135,8 @@ Optional settings:
 
 Signed-in people can have SagittaIQ rewrite their resume from one of their saved reviews: **Readiness report → Resume writer**. It needs a writer code from the admin workspace. The writer uses only facts from the person's own resume and lists anything it can't back up. The person sees a preview and downloads a Word file in one of three ATS-friendly templates: Classic, Modern or Compact.
 
+Each code has a level that decides which AI writes: **Writer AI** (free), **Pro** (Claude Haiku) or **Premium** (Claude Sonnet).
+
 How it works for the person:
 1. They open **Resume writer** on a saved review, enter their code and pick a template.
 2. **Fill in what's missing** (optional) asks a few short questions from the review, such as the job keywords their resume doesn't show. Their answers go into the first draft as facts.
@@ -150,17 +152,28 @@ A plain "no" or a blank answer is left out. Answers are sent with each request a
    - Run the file against production, with either `npx wrangler d1 execute DB --remote --file migrations/0022_resume_writer_codes.sql` or the D1 console in the Cloudflare dashboard.
    - Confirm that `resume_writer_codes` and `resume_writer_events` exist.
 
-   Until this is done, the writer and the **Writer codes** page say they are not set up. Nothing else breaks.
-2. Choose which AI writes resumes. The writer picks its own AI, separate from the resume review:
-   - **Free (the default):** with no extra settings, it uses Cloudflare Workers AI through the existing `AI` binding, with the model `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. This counts against the account's free daily Workers AI allowance, which the review also uses.
-   - **Claude:** create an API key in the Claude Console. In Cloudflare, add it as the production secret `ANTHROPIC_API_KEY`. The writer then uses `claude-haiku-5-5`. For stronger writing, also add the secret `WRITER_AI_MODEL = claude-sonnet-5-5`.
-   - **A specific provider:** set `WRITER_AI_PROVIDER` to `anthropic`, `cloudflare-workers-ai`, `openai` or `openai-compatible`. `openai` and `openai-compatible` use the review's `ARTIFICIAL_INTELLIGENCE_*` settings. `WRITER_AI_MODEL` changes the model for whichever provider is used.
-3. Redeploy so new secrets take effect.
+2. Add the level column with `migrations/0023_writer_code_tiers.sql`. It only adds one column (`tier`, default `writer`), so codes made before it become Writer AI codes. Record a bookmark first and run it the same way, before deploying code that uses levels. Confirm with `SELECT tier, COUNT(*) FROM resume_writer_codes GROUP BY tier`.
+
+   Until both migrations are done, the writer and the **Writer codes** page say they are not set up. Nothing else breaks.
+3. Set up the levels. The writer picks its AI by the code's level, separately from the resume review:
+
+   | Level | Code starts with | AI | Needs |
+   | --- | --- | --- | --- |
+   | Writer AI | `WRITER-` | Cloudflare Workers AI, `@cf/meta/llama-3.3-70b-instruct-fp8-fast` | the existing `AI` binding |
+   | Pro | `PRO-` | Claude Haiku, `claude-haiku-5-5` | the secret `ANTHROPIC_API_KEY` |
+   | Premium | `PREMIUM-` | Claude Sonnet, `claude-sonnet-5-5` | the secret `ANTHROPIC_API_KEY` |
+
+   - Writer AI counts against the account's free daily Workers AI allowance (10,000 Neurons a day), which the review also uses. One rewrite uses a few hundred Neurons.
+   - Pro and Premium are billed to the Claude Console account that owns the key. At current prices a Pro rewrite costs well under a cent and a Premium rewrite a few cents.
+   - Without the key, Pro and Premium codes are refused with a message and aren't used up. They never fall back to the free model. The **Writer codes** page warns when the key is missing.
+   - `WRITER_MODEL_WRITER`, `WRITER_MODEL_PRO` and `WRITER_MODEL_PREMIUM` change one level's model. The older `WRITER_AI_PROVIDER` and `WRITER_AI_MODEL` settings are no longer read and can be deleted.
+4. Redeploy so new secrets take effect.
 
 ### Making Codes
 
 Open `/admin` → **Writer codes** → **Make a code**.
 
+- **Level:** Writer AI, Pro or Premium. The code starts with its level, then 12 random characters, for example `PRO-7K2M-Q9XA-4HTB`. Codes made before levels existed start with `SIQ-`; they are Writer AI codes and keep working.
 - **Email (optional):** only someone signed in with that verified email can use the code. Leave it blank and the first account that uses the code claims it.
 - **Uses allowed:** 1 to 25. The default is 3.
 - **Days until it expires:** 1 to 365. The default is 30.

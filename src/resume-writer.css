@@ -80,8 +80,12 @@
   cursor: pointer;
 }
 
+/* Undo the global 48px, full-width text input size for these radio buttons. */
 .resume-template-option input {
+  width: auto;
+  height: auto;
   margin: 3px 0 0;
+  padding: 0;
   accent-color: var(--brand);
 }
 
@@ -487,6 +491,31 @@
   color: var(--text-muted);
   font-size: 12px;
   font-weight: 650;
+}
+
+/* The code's level: Writer AI, Pro or Premium. */
+.writer-code-level {
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.writer-code-level.pro,
+.writer-code-level.premium {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.writer-codes-form .writer-codes-warning {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 4px solid var(--warning);
+  border-radius: 6px;
+  background: var(--surface-muted);
+  color: var(--text);
 }
 
 .writer-code-status.active {

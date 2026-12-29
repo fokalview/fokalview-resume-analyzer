@@ -1,11 +1,18 @@
-// Resume writer codes look like SIQ-ABCD-EFGH-JKMN: 12 random characters from an
-// alphabet without look-alikes (no I, L, O, 0 or 1), about 59 bits of randomness.
-// The database keeps only a hash of each code, so a code is shown once, when it is made.
+// Resume writer codes look like PRO-ABCD-EFGH-JKMN: the code's level, then 12 random
+// characters from an alphabet without look-alikes (no I, L, O, 0 or 1), about 59 bits of
+// randomness. The level in front is only a label; the level that counts is stored with
+// the code. The database keeps only a hash of the 12 characters, so a code is shown once.
 export const WRITER_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+export const WRITER_TIERS = ["writer", "pro", "premium"];
 const CODE_LENGTH = 12;
-const PREFIX = "SIQ";
+const PREFIXES = { writer: "WRITER", pro: "PRO", premium: "PREMIUM" };
+// SIQ is the prefix codes had before levels existed; those codes are Writer AI codes.
+// Longest first, so PREMIUM is never read as PRO.
+const KNOWN_PREFIXES = [...Object.values(PREFIXES), "SIQ"].sort((a, b) => b.length - a.length);
 
-export function generateWriterCode() {
+export function generateWriterCode(tier = "writer") {
+  const prefix = PREFIXES[tier];
+  if (!prefix) throw new Error(`Unknown writer level "${tier}".`);
   const characters = [];
   // Rejection sampling keeps every character equally likely.
   const limit = 256 - (256 % WRITER_CODE_ALPHABET.length);
@@ -15,16 +22,17 @@ export function generateWriterCode() {
     }
   }
   const body = characters.join("");
-  return `${PREFIX}-${body.slice(0, 4)}-${body.slice(4, 8)}-${body.slice(8)}`;
+  return `${prefix}-${body.slice(0, 4)}-${body.slice(4, 8)}-${body.slice(8)}`;
 }
 
-// Accepts the code however it was typed (any case, with or without the SIQ prefix,
+// Accepts the code however it was typed (any case, with or without its level in front,
 // dashes or spaces). Returns the 12-character body, or "" when it cannot be a code.
 export function normalizeWriterCode(value) {
   if (typeof value !== "string") return "";
   let body = value.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  // The alphabet has no I, so a body can never start with the SIQ prefix itself.
-  if (body.length === CODE_LENGTH + PREFIX.length && body.startsWith(PREFIX)) body = body.slice(PREFIX.length);
+  // The alphabet has no I or O, so a body can never be mistaken for a level name.
+  const prefix = KNOWN_PREFIXES.find((name) => body.length === CODE_LENGTH + name.length && body.startsWith(name));
+  if (prefix) body = body.slice(prefix.length);
   if (body.length !== CODE_LENGTH) return "";
   for (const character of body) if (!WRITER_CODE_ALPHABET.includes(character)) return "";
   return body;

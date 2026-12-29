@@ -1,29 +1,24 @@
 // Writes an updated resume from a saved review. The model may only reuse facts from the
 // person's own resume; reviewDraft() then checks the draft against that resume and lists
 // anything it cannot find there, so the person can confirm it before sending.
-import { readAiConfig } from "./ai-config.js";
+// Each writer code has a level, and the level decides which AI writes:
+//   writer  - Writer AI: Cloudflare Workers AI, free within the daily allowance
+//   pro     - Pro: Claude Haiku (needs ANTHROPIC_API_KEY)
+//   premium - Premium: Claude Sonnet (needs ANTHROPIC_API_KEY)
+// WRITER_MODEL_WRITER, WRITER_MODEL_PRO and WRITER_MODEL_PREMIUM change a level's model.
+export const WRITER_LEVELS = {
+  writer: { label: "Writer AI", provider: "cloudflare-workers-ai", model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", setting: "WRITER_MODEL_WRITER" },
+  pro: { label: "Pro", provider: "anthropic", model: "claude-haiku-5-5", setting: "WRITER_MODEL_PRO" },
+  premium: { label: "Premium", provider: "anthropic", model: "claude-sonnet-5-5", setting: "WRITER_MODEL_PREMIUM" }
+};
 
-export const DEFAULT_CLAUDE_MODEL = "claude-haiku-5-5";
-export const DEFAULT_WORKERS_AI_WRITER_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-
-// The writer chooses its AI separately from the resume review:
-// 1. WRITER_AI_PROVIDER, when set: anthropic, cloudflare-workers-ai, openai or openai-compatible.
-// 2. Otherwise Claude when ANTHROPIC_API_KEY is saved.
-// 3. Otherwise Workers AI (free daily allowance) when the AI binding exists.
-// 4. Otherwise the same provider as the review.
-// WRITER_AI_MODEL overrides the model for whichever provider is chosen.
-export function readWriterAiConfig(env) {
-  const review = readAiConfig(env);
-  const requested = String(env.WRITER_AI_PROVIDER || "").trim().toLowerCase();
-  const provider = requested || (env.ANTHROPIC_API_KEY ? "anthropic" : env.AI ? "cloudflare-workers-ai" : review.provider);
-  const model = String(env.WRITER_AI_MODEL || "").trim();
-  if (provider === "anthropic") {
-    return { provider, apiKey: env.ANTHROPIC_API_KEY, model: model || DEFAULT_CLAUDE_MODEL, baseUrl: env.ANTHROPIC_BASE_URL || "https://api.anthropic.com" };
+export function writerAiConfig(env, tier) {
+  const level = WRITER_LEVELS[tier] || WRITER_LEVELS.writer;
+  const model = String(env[level.setting] || "").trim() || level.model;
+  if (level.provider === "anthropic") {
+    return { provider: "anthropic", apiKey: env.ANTHROPIC_API_KEY, model, baseUrl: env.ANTHROPIC_BASE_URL || "https://api.anthropic.com" };
   }
-  if (provider === "cloudflare-workers-ai") {
-    return { ...review, provider, cloudflareModel: model || DEFAULT_WORKERS_AI_WRITER_MODEL };
-  }
-  return { ...review, provider, model: model || review.model };
+  return { provider: "cloudflare-workers-ai", workersAi: env.AI, cloudflareModel: model };
 }
 
 export function writerAiReady(config) {
@@ -158,10 +153,8 @@ export async function writeResumeDraft(input, config) {
   const prompt = buildWriterPrompt(input);
   let raw;
   if (config.provider === "anthropic") raw = await viaClaude(prompt, config);
-  else if (config.provider === "openai") raw = await viaResponses(prompt, config);
-  else if (config.provider === "openai-compatible") raw = await viaChat(prompt, config);
   else if (config.provider === "cloudflare-workers-ai") raw = await viaWorkersAi(prompt, config);
-  else throw new Error(`Unsupported ARTIFICIAL_INTELLIGENCE_PROVIDER "${config.provider}".`);
+  else throw new Error(`Unsupported writer provider "${config.provider}".`);
   const draft = normalizeDraft(raw);
   if (!draft) throw new Error("The AI provider returned a draft with no usable sections.");
   return draft;
@@ -186,42 +179,6 @@ async function viaClaude(prompt, config) {
   if (payload?.stop_reason !== "end_turn") throw new Error(`Claude stopped early: ${payload?.stop_reason || "unknown"}.`);
   const text = (Array.isArray(payload.content) ? payload.content : []).filter((block) => block.type === "text").map((block) => block.text).join("");
   if (!text) throw new Error("Claude returned no text.");
-  return JSON.parse(text);
-}
-
-async function viaResponses(prompt, config) {
-  const response = await fetch(`${trimTrailingSlash(config.baseUrl)}/responses`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.apiKey}` },
-    body: JSON.stringify({
-      model: config.model,
-      instructions: WRITER_INSTRUCTIONS,
-      input: prompt,
-      text: { format: { type: "json_schema", name: "resume_draft", strict: true, schema: RESUME_DRAFT_SCHEMA } }
-    })
-  });
-  const payload = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(payload?.error?.message || `AI provider request failed with ${response.status}`);
-  if (payload?.status && payload.status !== "completed") throw new Error(`AI provider response was ${payload.status}.`);
-  const text = payload?.output_text || collectOutputText(payload);
-  if (!text) throw new Error("AI provider returned no text.");
-  return JSON.parse(text);
-}
-
-async function viaChat(prompt, config) {
-  const response = await fetch(`${trimTrailingSlash(config.baseUrl)}/chat/completions`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.apiKey}` },
-    body: JSON.stringify({
-      model: config.model,
-      messages: [{ role: "system", content: `${WRITER_INSTRUCTIONS}\n${JSON_SHAPE}` }, { role: "user", content: prompt }],
-      response_format: { type: "json_object" }
-    })
-  });
-  const payload = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(payload?.error?.message || `AI provider request failed with ${response.status}`);
-  const text = payload?.choices?.[0]?.message?.content;
-  if (!text) throw new Error("AI provider returned no text.");
   return JSON.parse(text);
 }
 
@@ -371,14 +328,6 @@ function lines(value, maxItems, maxLength) {
 
 function clip(value, max) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
-}
-
-function collectOutputText(payload) {
-  return payload?.output
-    ?.flatMap((item) => item.content || [])
-    ?.filter((content) => content.type === "output_text")
-    ?.map((content) => content.text)
-    ?.join("");
 }
 
 function trimTrailingSlash(value) {

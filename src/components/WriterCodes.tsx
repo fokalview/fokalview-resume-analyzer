@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { Copy, KeyRound, RefreshCw } from "lucide-react";
+import { WRITER_LEVELS, writerLevel } from "../lib/writerLevels";
+import type { WriterTier } from "../types";
 import "../resume-writer.css";
 
 type WriterCode = {
   id: string;
+  tier: WriterTier;
   codeHint: string;
   emailHint: string;
   attachedTo: "email" | "first-use";
@@ -43,6 +46,8 @@ export function WriterCodes({ adminCode }: { adminCode: string }) {
   const [uses, setUses] = useState("3");
   const [days, setDays] = useState("30");
   const [note, setNote] = useState("");
+  const [tier, setTier] = useState<WriterTier>("writer");
+  const [claudeReady, setClaudeReady] = useState(true);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
   const [created, setCreated] = useState("");
@@ -66,7 +71,9 @@ export function WriterCodes({ adminCode }: { adminCode: string }) {
     setLoading(true);
     setLoadError("");
     try {
-      setCodes((await call("GET")).codes);
+      const payload = await call("GET");
+      setCodes(payload.codes);
+      setClaudeReady(payload.claudeReady !== false);
     } catch (failure) {
       setLoadError(failure instanceof Error ? failure.message : "Codes could not load.");
     } finally {
@@ -85,7 +92,7 @@ export function WriterCodes({ adminCode }: { adminCode: string }) {
     setCreated("");
     setCopied(false);
     try {
-      const payload = await call("POST", { email: email.trim() || undefined, uses: Number(uses), expiresInDays: Number(days), note: note.trim() || undefined });
+      const payload = await call("POST", { tier, email: email.trim() || undefined, uses: Number(uses), expiresInDays: Number(days), note: note.trim() || undefined });
       setCreated(payload.code);
       setCodes((current) => [payload.record, ...(current || [])]);
       setEmail("");
@@ -125,8 +132,23 @@ export function WriterCodes({ adminCode }: { adminCode: string }) {
       <form className="writer-codes-form" onSubmit={create} aria-labelledby={`${id}-make`}>
         <div>
           <h2 id={`${id}-make`}>Make a code</h2>
-          <p>A code lets someone have SagittaIQ rewrite their resume from one of their saved reviews. Each rewrite uses the code once.</p>
+          <p>A code lets someone have SagittaIQ rewrite their resume from one of their saved reviews. Each rewrite uses the code once, and the code's level decides which AI writes.</p>
         </div>
+        <fieldset className="resume-template-options writer-codes-levels" aria-describedby={claudeReady ? undefined : `${id}-level-warning`}>
+          <legend>Level</legend>
+          {WRITER_LEVELS.map((level) => (
+            <label key={level.id} className="resume-template-option">
+              <input type="radio" name={`${id}-level`} value={level.id} checked={tier === level.id} onChange={() => setTier(level.id)} />
+              <strong>{level.label}</strong>
+              <small>{level.detail}</small>
+            </label>
+          ))}
+        </fieldset>
+        {!claudeReady && tier !== "writer" && (
+          <p id={`${id}-level-warning`} className="writer-codes-warning">
+            Pro and Premium codes need the Claude API key, and it isn't set up yet. You can still make the code: it won't be used up, and it starts working once the key is added.
+          </p>
+        )}
         <div className="writer-codes-fields">
           <div className="writer-codes-field writer-codes-email">
             <label htmlFor={`${id}-email`}>Email (optional)</label>
@@ -178,9 +200,11 @@ export function WriterCodes({ adminCode }: { adminCode: string }) {
           <article key={code.id} className="writer-code-card" aria-label={`Code ending ${code.codeHint}`}>
             <div className="writer-code-head">
               <strong>…{code.codeHint}</strong>
+              <span className={`writer-code-level ${code.tier}`}>{writerLevel(code.tier).label}</span>
               <span className={`writer-code-status ${code.status}`}>{STATUS[code.status]}</span>
             </div>
             <dl>
+              <div><dt>Writes with</dt><dd>{writerLevel(code.tier).detail}</dd></div>
               <div><dt>For</dt><dd>{code.attachedTo === "email" ? code.emailHint : code.claimed ? "The first account that used it" : "First account to use it"}</dd></div>
               <div><dt>Uses</dt><dd>{code.uses} of {code.maxUses} used</dd></div>
               <div><dt>Expires</dt><dd>{formatDate(code.expiresAt)}</dd></div>

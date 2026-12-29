@@ -5,7 +5,7 @@ import { tableColumns } from "../api/ids.js";
 export async function writerTablesReady(db) {
   if (!db) return false;
   const [codes, events] = await Promise.all([tableColumns(db, "resume_writer_codes"), tableColumns(db, "resume_writer_events")]);
-  return codes.has("code_hash") && events.has("outcome");
+  return codes.has("code_hash") && codes.has("tier") && events.has("parent_id");
 }
 
 export function codeStatus(row, now = Date.now()) {
